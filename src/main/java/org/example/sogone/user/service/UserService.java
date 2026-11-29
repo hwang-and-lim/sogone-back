@@ -23,4 +23,10 @@ public class UserService {
 
 		return newUser;
 	}
+
+	public void isUsedNickname(String nickname) {
+		if (userRepository.existsByNickname(nickname)) {
+			throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
+		}
+	}
 }

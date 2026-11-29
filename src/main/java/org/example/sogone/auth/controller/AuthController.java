@@ -13,15 +13,18 @@ import org.example.sogone.auth.service.AuthService;
 import org.example.sogone.auth.service.EmailVerifyService;
 import org.example.sogone.global.common.ApiResponse;
 import org.example.sogone.security.jwt.RefreshTokenCookieManager;
+import org.example.sogone.user.service.UserService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -35,6 +38,7 @@ public class AuthController {
 	private final RefreshTokenCookieManager cookieManager;
 	private final AuthResponseFactory authResponseFactory;
 	private final EmailVerifyService emailVerifyService;
+	private final UserService userService;
 
 	@PostMapping("/signup")
 	public ResponseEntity<ApiResponse<AuthResponse>> signup(@RequestBody @Valid SignupRequestDTO request) {
@@ -111,11 +115,20 @@ public class AuthController {
 		return ResponseEntity.ok().body(ApiResponse.ok(null));
 	}
 
-	@PostMapping("logout-all")
+	@PostMapping("/logout-all")
 	public ResponseEntity<ApiResponse<Void>> logoutAllSession(
 		@AuthenticationPrincipal Long userId
 	) {
 		authService.logoutAllSession(userId);
+
+		return ResponseEntity.ok().body(ApiResponse.ok(null));
+	}
+
+	@GetMapping("/nickname")
+	public ResponseEntity<ApiResponse<Void>> isUsedNickname(
+		@RequestParam String nickname
+	) {
+		userService.isUsedNickname(nickname);
 
 		return ResponseEntity.ok().body(ApiResponse.ok(null));
 	}
