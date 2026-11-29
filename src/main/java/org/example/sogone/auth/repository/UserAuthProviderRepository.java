@@ -15,4 +15,6 @@ public interface UserAuthProviderRepository extends JpaRepository<UserAuthProvid
 	List<UserAuthProvider> findAllByEmail(String email);
 
 	boolean existsByEmail(String email);
+
+	Optional<UserAuthProvider> findByUserIdAndProvider(Long userId, Provider provider);
 }
