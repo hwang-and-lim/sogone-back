@@ -21,8 +21,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * 통합 테스트 공통 설정.
- * - DB: Testcontainers PostgreSQL (Docker 필요)
- * - 외부 값(.env)에 의존하지 않도록 JWT / OAuth 설정을 테스트용 값으로 고정
+ * - DB / Redis: Testcontainers PostgreSQL, Redis (Docker 필요)
+ * - 외부 값(.env)에 의존하지 않도록 JWT / OAuth / Mail 설정을 테스트용 값으로 고정
  */
 @SpringBootTest(properties = {
 	"jwt.secret-key=c29nb25lLXRlc3Qtb25seS1qd3Qtc2VjcmV0LWtleS0wMTIzNDU2Nzg5",
@@ -31,7 +31,10 @@ import tools.jackson.databind.ObjectMapper;
 	"oauth.kakao.client-secret=test",
 	"oauth.kakao.redirect-uri=http://localhost:3000/callback",
 	"oauth.google.client-ids=test-google-client",
-	"oauth.apple.client-ids=test-apple-client"
+	"oauth.apple.client-ids=test-apple-client",
+	"spring.mail.username=test@sogone.com",
+	"spring.mail.password=test",
+	"spring.data.redis.password="
 })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
