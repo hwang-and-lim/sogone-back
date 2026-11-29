@@ -170,6 +170,11 @@ public class AuthService {
 
 		user.changePassword(passwordEncoder.encode(request.newPassword()));
 
-		userSessionRepository.deleteByUserId(userId);
+		userSessionRepository.deleteAllByUserId(userId);
+	}
+
+	@Transactional
+	public void logoutAllSession(Long userId) {
+		userSessionRepository.deleteAllByUserId(userId);
 	}
 }

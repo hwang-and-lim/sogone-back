@@ -110,4 +110,13 @@ public class AuthController {
 
 		return ResponseEntity.ok().body(ApiResponse.ok(null));
 	}
+
+	@PostMapping("logout-all")
+	public ResponseEntity<ApiResponse<Void>> logoutAllSession(
+		@AuthenticationPrincipal Long userId
+	) {
+		authService.logoutAllSession(userId);
+
+		return ResponseEntity.ok().body(ApiResponse.ok(null));
+	}
 }
