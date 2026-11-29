@@ -1,0 +1,42 @@
+# 1. 버전 관리 및 Git
+.git
+.gitignore
+.github
+
+# 2. 빌드 결과물 (멀티 스테이지 빌드 시 컨테이너 내부에서 새로 빌드하므로 제외)
+# Gradle 사용 시
+build/
+.gradle/
+
+# 3. 환경 변수 및 민감 설정 (DB, Redis 비밀번호 등 유출 방지)
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.p12
+
+# 4. 로컬 Docker & DB/Redis 볼륨 데이터 (매우 중요!)
+# docker-compose로 로컬 테스트 시 생성되는 데이터 폴더가 이미지에 복사되는 것 방지
+docker-compose*.yml
+postgres-data/
+pgdata/
+redis-data/
+data/
+volumes/
+
+# 5. IDE 및 OS 임시 파일
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
+
+# 6. 로그 및 기타 문서
+logs/
+*.log
+README.md
+docs/
