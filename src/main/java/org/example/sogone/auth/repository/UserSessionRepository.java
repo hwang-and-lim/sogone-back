@@ -17,6 +17,4 @@ public interface UserSessionRepository extends JpaRepository<UserSession, Long> 
 	@Modifying(clearAutomatically = true)
 	@Query("delete from UserSession s where s.user.id = :userId")
 	void deleteAllByUserId(Long userId);
-
-	Long user(User user);
 }

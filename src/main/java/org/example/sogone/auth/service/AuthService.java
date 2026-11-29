@@ -150,6 +150,10 @@ public class AuthService {
 
 	@Transactional
 	public void resetPassword(PasswordRequestDTO request, Long userId) {
+		if (userId == null) {
+			throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+		}
+
 		if ((request.currentPassword() == null || request.currentPassword().isBlank()) ||
 			(request.newPassword() == null || request.newPassword().isBlank())) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
@@ -175,6 +179,10 @@ public class AuthService {
 
 	@Transactional
 	public void logoutAllSession(Long userId) {
+		if (userId == null) {
+			throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+		}
+		
 		userSessionRepository.deleteAllByUserId(userId);
 	}
 }
