@@ -13,6 +13,7 @@ public enum ErrorCode {
 	NO_MATCH_CODE(HttpStatus.BAD_REQUEST, "인증코드가 일치하지 않습니다."),
 	INVALID_EMAIL(HttpStatus.BAD_REQUEST, "이메일 형식이 올바르지 않습니다."),
 	NOT_VERIFY_EMAIL(HttpStatus.BAD_REQUEST, "인증되지 않은 이메일입니다."),
+	NO_MATCH_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호가 일치하지 않습니다."),
 
 	// 401 Unauthorized
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),

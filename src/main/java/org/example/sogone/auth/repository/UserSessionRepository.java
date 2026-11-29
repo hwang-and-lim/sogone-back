@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UserSessionRepository extends JpaRepository<UserSession, Long> {
 	Optional<UserSession> findByRefreshTokenHash(String refreshTokenHash);
-	
+
 	void deleteUserSessionByUserAndPlatform(User user, Platform platform);
+
+	void deleteByUserId(Long userId);
 }

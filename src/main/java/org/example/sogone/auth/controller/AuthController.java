@@ -5,6 +5,7 @@ import org.example.sogone.auth.dto.AuthResponse;
 import org.example.sogone.auth.dto.EmailSendRequestDTO;
 import org.example.sogone.auth.dto.EmailVerifyCodeRequestDTO;
 import org.example.sogone.auth.dto.LoginRequestDTO;
+import org.example.sogone.auth.dto.PasswordRequestDTO;
 import org.example.sogone.auth.dto.RefreshTokenRequestDTO;
 import org.example.sogone.auth.dto.SignupRequestDTO;
 import org.example.sogone.auth.dto.TokenPair;
@@ -15,8 +16,10 @@ import org.example.sogone.security.jwt.RefreshTokenCookieManager;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -94,6 +97,16 @@ public class AuthController {
 		@RequestBody @Valid EmailVerifyCodeRequestDTO request
 	) {
 		emailVerifyService.verifyEmailCode(request);
+
+		return ResponseEntity.ok().body(ApiResponse.ok(null));
+	}
+
+	@PutMapping("/password/reset")
+	public ResponseEntity<ApiResponse<Void>> resetController(
+		@AuthenticationPrincipal Long userId,
+		@RequestBody @Valid PasswordRequestDTO request
+	) {
+		authService.resetPassword(request, userId);
 
 		return ResponseEntity.ok().body(ApiResponse.ok(null));
 	}

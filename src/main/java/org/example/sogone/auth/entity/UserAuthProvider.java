@@ -129,4 +129,9 @@ public class UserAuthProvider extends BaseCreatedTimeEntity {
 
 		return now.isBefore(lockedUntil);
 	}
+
+	public void changePassword(String newPassword) {
+		this.passwordHash = newPassword;
+		this.passwordChangedAt = Instant.now();
+	}
 }

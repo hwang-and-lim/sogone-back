@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.apache.commons.validator.routines.EmailValidator;
 import org.example.sogone.auth.dto.LoginRequestDTO;
+import org.example.sogone.auth.dto.PasswordRequestDTO;
 import org.example.sogone.auth.dto.SignupRequestDTO;
 import org.example.sogone.auth.dto.TokenPair;
 import org.example.sogone.auth.entity.UserAuthProvider;
@@ -18,6 +19,7 @@ import org.example.sogone.security.jwt.JwtProperties;
 import org.example.sogone.security.jwt.JwtTokenProvider;
 import org.example.sogone.security.jwt.RefreshTokenGenerator;
 import org.example.sogone.user.entity.User;
+import org.example.sogone.user.repository.UserRepository;
 import org.example.sogone.user.service.UserService;
 import org.example.sogone.util.EmailNormalizer;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,7 +27,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -39,6 +43,7 @@ public class AuthService {
 	private final JwtProperties jwtProperties;
 	private final SessionService sessionService;
 	private final EmailVerifyService emailVerifyService;
+	private final UserRepository userRepository;
 
 	@Transactional
 	public TokenPair signup(SignupRequestDTO request) {
@@ -143,4 +148,28 @@ public class AuthService {
 		userSessionRepository.findByRefreshTokenHash(hash).ifPresent(userSessionRepository::delete);
 	}
 
+	@Transactional
+	public void resetPassword(PasswordRequestDTO request, Long userId) {
+		if ((request.currentPassword() == null || request.currentPassword().isBlank()) ||
+			(request.newPassword() == null || request.newPassword().isBlank())) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}
+
+		UserAuthProvider user = authProviderRepository.findByUserIdAndProvider(userId, Provider.LOCAL).orElseThrow(
+			() -> new BusinessException(ErrorCode.USER_NOT_FOUND)
+		);
+
+		Instant now = Instant.now();
+		if (user.isLocked(now)) {
+			throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
+		}
+
+		if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+			throw new BusinessException(ErrorCode.NO_MATCH_PASSWORD);
+		}
+
+		user.changePassword(passwordEncoder.encode(request.newPassword()));
+
+		userSessionRepository.deleteByUserId(userId);
+	}
 }
