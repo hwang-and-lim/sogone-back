@@ -15,6 +15,7 @@ build/
 *.key
 *.jks
 *.p12
+*.p8
 
 # 4. 로컬 Docker & DB/Redis 볼륨 데이터 (매우 중요!)
 # docker-compose로 로컬 테스트 시 생성되는 데이터 폴더가 이미지에 복사되는 것 방지

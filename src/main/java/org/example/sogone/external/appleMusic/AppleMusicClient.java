@@ -1,0 +1,224 @@
+package org.example.sogone.external.appleMusic;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+import org.example.sogone.exception.BusinessException;
+import org.example.sogone.exception.ErrorCode;
+import org.example.sogone.external.appleMusic.CatalogTrack.CatalogAlbum;
+import org.example.sogone.external.appleMusic.CatalogTrack.CatalogArtist;
+import org.example.sogone.external.appleMusic.dto.AppleAlbum;
+import org.example.sogone.external.appleMusic.dto.AppleArtist;
+import org.example.sogone.external.appleMusic.dto.AppleArtwork;
+import org.example.sogone.external.appleMusic.dto.AppleRelationship;
+import org.example.sogone.external.appleMusic.dto.AppleSearchResponse;
+import org.example.sogone.external.appleMusic.dto.AppleTrack;
+import org.example.sogone.external.appleMusic.dto.AppleTrackResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Apple Music API를 실제로 호출
+ *  1) 스토어프런트·언어 같은 공통 파라미터를 채워서 AppleMusicApi 호출
+ *  2) Apple 에러를 로컬 방식으로 변환 (404 → 빈 결과, 401 → 토큰 재생성 후 1회 재시도, 429·5xx·타임아웃 → 503)
+ *  3) Apple DTO를 로컬 모델(CatalogTrack)로 변환해서, Apple 응답 구조가 이 패키지 밖으로 나가지 않게 함
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class AppleMusicClient {
+	private static final String SONG_INCLUDE = "albums,artists";
+	private static final String SEARCH_TYPE_SONGS = "songs";
+	private static final String SEARCH_TYPE_ALL = "songs,albums,artists";
+	private static final int UNIFIED_SEARCH_LIMIT = 5;
+	private static final int MAX_SEARCH_LIMIT = 25;
+	private static final String GENERIC_GENRE = "Music";
+
+	private final AppleMusicApi api;
+	private final AppleMusicTokenProvider tokenProvider;
+	private final AppleMusicProperties properties;
+
+	public Optional<CatalogTrack> getTrack(String appleId) {
+		AppleTrackResponse response = call(() ->
+			api.track(properties.storefront(), appleId, SONG_INCLUDE, properties.language()));
+
+		return Optional.ofNullable(response)
+			.map(AppleTrackResponse::first)
+			.map(this::toTrack);
+	}
+
+	public List<CatalogTrack> searchTracks(String term, int limit, Integer offset) {
+		int safeLimit = Math.min(Math.max(limit, 1), MAX_SEARCH_LIMIT);
+
+		AppleSearchResponse response = call(() ->
+			api.search(properties.storefront(), term, SEARCH_TYPE_SONGS, safeLimit, offset, properties.language()));
+
+		return mapAll(response == null ? null : response.tracksOrNull(), this::toTrack);
+	}
+
+	public CatalogSearchResult search(String term) {
+		AppleSearchResponse response = call(() -> api.search(
+			properties.storefront(), term, SEARCH_TYPE_ALL, UNIFIED_SEARCH_LIMIT, null, properties.language()));
+
+		AppleSearchResponse.Results results = (response == null)
+			? null : response.results();
+
+		if (results == null) {
+			return CatalogSearchResult.empty();
+		}
+
+		return new CatalogSearchResult(
+			mapAll(results.artists(), this::toArtist),
+			mapAll(results.tracks(), this::toTrack),
+			mapAll(results.albums(), this::toAlbum)
+		);
+	}
+
+	private <T> T call(Supplier<T> request) {
+		try {
+			return execute(request);
+		} catch (HttpClientErrorException.Unauthorized e) {
+			log.warn("Apple Music 401 응답, 토큰 재발급하여 재시도");
+			tokenProvider.invalidate();
+			try {
+				return execute(request);
+			} catch (HttpClientErrorException.Unauthorized retryFail) {
+				log.error("Apple Music 재발급 인증 실패");
+				throw new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE);
+			}
+		}
+	}
+
+	private <T> T execute(Supplier<T> request) {
+		try {
+			return request.get();
+		} catch (HttpClientErrorException.Unauthorized e) {
+			throw e;
+		} catch (HttpClientErrorException.NotFound e) {
+			return null;
+		} catch (HttpClientErrorException e) {
+			if (e.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
+				log.warn("Apple Music 429 응답");
+				throw new AppleMusicRateLimitException();
+			}
+
+			log.error("Apple Music 요청 오류 {} : {}", e.getStatusCode(), e.getResponseBodyAsString());
+			throw new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE);
+		} catch (RestClientException e) {
+			log.error("Apple Music 호출 실패 : {}", e.getMessage());
+			throw new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE);
+		}
+	}
+
+	private CatalogTrack toTrack(AppleTrack track) {
+		AppleTrack.Attributes a = track.attributes();
+		AppleTrack.Relationships rel = track.relationships();
+
+		CatalogTrack.CatalogAlbum album = (rel == null || rel.albums() == null) ? null :
+			Optional.ofNullable(rel.albums().first()).map(this::toAlbum).orElse(null);
+
+		List<CatalogArtist> artists = (rel == null || rel.artists() == null) ? List.of() :
+			nullToEmpty(rel.artists().data()).stream().map(this::toArtist).toList();
+
+		AppleArtwork artwork = a.artwork();
+
+		return new CatalogTrack(
+			track.id(),
+			a.isrc(),
+			a.name(),
+			a.artistName(),
+			a.albumName(),
+			a.durationInMillis(),
+			parseReleaseDate(a.releaseDate()),
+			a.composerName(),
+			a.contentRating(),
+			a.discNumber(),
+			a.trackNumber(),
+			filterGenres(a.genreNames()),
+			a.url(),
+			a.previewUrl(),
+			artwork == null ? null : artwork.url(),
+			artwork == null ? null : artwork.bgColor(),
+			a.playParams() != null,
+			album,
+			artists
+		);
+
+	}
+
+	private CatalogAlbum toAlbum(AppleAlbum album) {
+		AppleAlbum.Attributes a = album.attributes();
+		AppleArtwork artwork = a.artwork();
+
+		return new CatalogAlbum(
+			album.id(),
+			a.name(),
+			a.artistName(),
+			parseReleaseDate(a.releaseDate()),
+			a.recordLabel(),
+			a.copyright(),
+			a.upc(),
+			a.trackCount(),
+			Boolean.TRUE.equals(a.isSingle()),
+			filterGenres(a.genreNames()),
+			a.url(),
+			artwork == null ? null : artwork.url(),
+			artwork == null ? null : artwork.bgColor()
+		);
+	}
+
+	private CatalogArtist toArtist(AppleArtist artist) {
+		AppleArtist.Attributes a = artist.attributes();
+		return new CatalogArtist(
+			artist.id(),
+			a == null ? null : a.name(),
+			a == null ? null : (a.artwork() == null) ? null : a.artwork().url(),
+			a == null ? null : a.url()
+		);
+	}
+
+	private LocalDate parseReleaseDate(String value) {
+		if (value == null || value.isBlank()) {
+			return null;
+		}
+		try {
+			return switch (value.length()) {
+				case 4 -> LocalDate.of(Integer.parseInt(value), 1, 1);
+				case 7 -> LocalDate.parse(value + "-01");
+				default -> LocalDate.parse(value);
+			};
+		} catch (DateTimeParseException | NumberFormatException e) {
+			log.warn("Apple 발매일 형식을 해석할 수 없습니다: {}", value);
+			return null;
+		}
+	}
+
+	private List<String> filterGenres(List<String> genres) {
+		return nullToEmpty(genres).stream()
+			.filter(g -> !GENERIC_GENRE.equals(g))
+			.toList();
+	}
+
+	private <T> List<T> nullToEmpty(List<T> list) {
+		return list == null ? List.of() : list;
+	}
+
+	private <T, R> List<R> mapAll(AppleRelationship<T> relationship, Function<T, R> mapper) {
+		if (relationship == null) {
+			return List.of();
+		}
+
+		return nullToEmpty(relationship.data()).stream()
+			.map(mapper)
+			.toList();
+	}
+}
