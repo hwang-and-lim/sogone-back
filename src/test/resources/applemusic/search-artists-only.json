@@ -1,0 +1,19 @@
+{
+  "results": {
+    "artists": {
+      "href": "/v1/catalog/kr/search?limit=5&term=test&types=artists",
+      "data": [
+        {
+          "id": "159260351",
+          "type": "artists",
+          "attributes": {
+            "name": "테스트 아티스트",
+            "url": "https://music.apple.com/kr/artist/test/159260351",
+            "artwork": { "url": "https://is1-ssl.mzstatic.com/image/thumb/artist/{w}x{h}bb.jpg" }
+          }
+        }
+      ]
+    }
+  },
+  "meta": { "results": { "order": ["artists"] } }
+}

@@ -41,6 +41,11 @@ jwt:
     path: /api/auth
     secure: true
     same-site: Strict
+apple:
+  music:
+    team-id: ${APPLE_MUSIC_TEAM_ID}
+    key-id: ${APPLE_MUSIC_KEY_ID}
+    private-key: ${APPLE_MUSIC_PRIVATE_KEY}
 
 app:
   cors:

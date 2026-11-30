@@ -37,3 +37,6 @@ out/
 .vscode/
 
 .env
+
+### Key ###
+*.p8

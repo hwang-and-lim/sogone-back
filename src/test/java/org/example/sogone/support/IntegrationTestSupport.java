@@ -34,7 +34,11 @@ import tools.jackson.databind.ObjectMapper;
 	"oauth.apple.client-ids=test-apple-client",
 	"spring.mail.username=test@sogone.com",
 	"spring.mail.password=test",
-	"spring.data.redis.password="
+	"spring.data.redis.password=",
+	"apple.music.team-id=TESTTEAM00",
+	"apple.music.key-id=TESTKEY000",
+	// 테스트 전용으로 생성한 EC P-256 키 (Apple 키 아님). 실제 Apple 호출에는 쓸 수 없다
+	"apple.music.private-key=LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ1dlWGwvSXMybk9LUTA3N1QKUHVJTUEyaVkzcDcwL1BzV3AyQkRlcWpTYmtPaFJBTkNBQVROYlF5SHU2aHA2aGtBYU1aaVlrM3lqVzI5eVpyWQpTZzluNXlHS1l0MlBCVFBIUHk1QUYweHFTRHJ3L0pxamxEN2tnN3pFWTVONitaWkVHdGhFZXVMNgotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg=="
 })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
