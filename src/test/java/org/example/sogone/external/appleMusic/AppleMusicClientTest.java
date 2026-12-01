@@ -60,7 +60,7 @@ class AppleMusicClientTest {
 
 		assertThat(track.album().appleId()).isEqualTo("1440857781");
 		assertThat(track.album().upc()).isEqualTo("8800000000001");
-		assertThat(track.artists()).extracting(CatalogTrack.CatalogArtist::appleId)
+		assertThat(track.artists()).extracting(CatalogArtist::appleId)
 			.containsExactly("159260351", "159260352");
 		assertThat(track.artists().get(1).name()).isNull();       // attributes 없이 온 아티스트
 	}
@@ -201,13 +201,13 @@ class AppleMusicClientTest {
 		assertThat(result.tracks().get(0).genreNames()).containsExactly("K-Pop");
 
 		assertThat(result.albums()).hasSize(1);
-		CatalogTrack.CatalogAlbum album = result.albums().get(0);
+		CatalogAlbum album = result.albums().get(0);
 		assertThat(album.appleId()).isEqualTo("1440857781");
 		assertThat(album.releaseDate()).isEqualTo(LocalDate.of(2025, 4, 1));
 		assertThat(album.single()).isTrue();
 		assertThat(album.artworkUrl()).contains("{w}x{h}");
 
-		assertThat(result.artists()).extracting(CatalogTrack.CatalogArtist::name)
+		assertThat(result.artists()).extracting(CatalogArtist::name)
 			.containsExactly("테스트 아티스트", "이미지 없는 아티스트");
 	}
 
@@ -215,7 +215,7 @@ class AppleMusicClientTest {
 	void 아티스트_이미지가_있으면_URL을_담고_없으면_null() {
 		givenSearchReturns(readJson("search-all.json", AppleSearchResponse.class));
 
-		List<CatalogTrack.CatalogArtist> artists = client.search("test").artists();
+		List<CatalogArtist> artists = client.search("test").artists();
 
 		assertThat(artists.get(0).artworkUrl()).isEqualTo("https://is1-ssl.mzstatic.com/image/thumb/artist/{w}x{h}bb.jpg");
 		assertThat(artists.get(1).artworkUrl()).isNull();
@@ -229,7 +229,7 @@ class AppleMusicClientTest {
 
 		assertThat(result.tracks()).isEmpty();
 		assertThat(result.albums()).isEmpty();
-		assertThat(result.artists()).extracting(CatalogTrack.CatalogArtist::appleId).containsExactly("159260351");
+		assertThat(result.artists()).extracting(CatalogArtist::appleId).containsExactly("159260351");
 	}
 
 	@Test
