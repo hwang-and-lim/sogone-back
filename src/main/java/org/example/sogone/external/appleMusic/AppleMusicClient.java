@@ -9,8 +9,6 @@ import java.util.function.Supplier;
 
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
-import org.example.sogone.external.appleMusic.CatalogTrack.CatalogAlbum;
-import org.example.sogone.external.appleMusic.CatalogTrack.CatalogArtist;
 import org.example.sogone.external.appleMusic.dto.AppleAlbum;
 import org.example.sogone.external.appleMusic.dto.AppleArtist;
 import org.example.sogone.external.appleMusic.dto.AppleArtwork;
@@ -123,7 +121,7 @@ public class AppleMusicClient {
 		AppleTrack.Attributes a = track.attributes();
 		AppleTrack.Relationships rel = track.relationships();
 
-		CatalogTrack.CatalogAlbum album = (rel == null || rel.albums() == null) ? null :
+		CatalogAlbum album = (rel == null || rel.albums() == null) ? null :
 			Optional.ofNullable(rel.albums().first()).map(this::toAlbum).orElse(null);
 
 		List<CatalogArtist> artists = (rel == null || rel.artists() == null) ? List.of() :

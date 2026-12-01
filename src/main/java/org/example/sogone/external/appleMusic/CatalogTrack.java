@@ -47,28 +47,5 @@ public record CatalogTrack(
 	CatalogAlbum album,
 	List<CatalogArtist> artists
 ) {
-	public record CatalogAlbum(
-		String appleId,
-		String title,
-		String artistName,
-		LocalDate releaseDate,
-		String recordLabel,
-		String copyright,
-		String upc,
-		Integer trackCount,
-		boolean single,
-		List<String> genreNames,
-		String appleMusicUrl,
-		String artworkUrl,
-		String artworkBgColor
-	) {
-	}
-
-	public record CatalogArtist(
-		String appleId,
-		String name,
-		String artworkUrl,
-		String appleMusicUrl
-	) {
-	}
+	
 }

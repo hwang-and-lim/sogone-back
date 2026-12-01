@@ -3,9 +3,9 @@ package org.example.sogone.external.appleMusic;
 import java.util.List;
 
 public record CatalogSearchResult(
-	List<CatalogTrack.CatalogArtist> artists,
+	List<CatalogArtist> artists,
 	List<CatalogTrack> tracks,
-	List<CatalogTrack.CatalogAlbum> albums
+	List<CatalogAlbum> albums
 
 ) {
 	public static CatalogSearchResult empty() {

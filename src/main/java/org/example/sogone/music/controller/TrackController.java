@@ -1,7 +1,7 @@
 package org.example.sogone.music.controller;
 
-import org.example.sogone.external.appleMusic.CatalogTrack;
 import org.example.sogone.global.common.ApiResponse;
+import org.example.sogone.music.dto.TrackResponse;
 import org.example.sogone.music.service.TrackService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,10 +18,10 @@ public class TrackController {
 	private final TrackService trackService;
 
 	@GetMapping("/{appleId}")
-	public ResponseEntity<ApiResponse<CatalogTrack>> getTrack(
+	public ResponseEntity<ApiResponse<TrackResponse>> getTrack(
 		@PathVariable String appleId
 	) {
-		CatalogTrack track = trackService.getTrack(appleId);
+		TrackResponse track = trackService.getTrack(appleId);
 		return ResponseEntity.ok(ApiResponse.ok(track));
 	}
 }
