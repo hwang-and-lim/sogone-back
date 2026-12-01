@@ -74,6 +74,10 @@ public class Album extends BaseCreatedTimeEntity {
 	@Column(name = "available", nullable = false)
 	private boolean available;
 
+	// 앨범 상세(수록곡·앨범 아티스트 포함)로 저장한 시각. null이면 곡 저장으로만 생긴 불완전한 앨범
+	@Column(name = "detail_synced_at")
+	private Instant detailSyncedAt;
+
 	@Builder
 	private Album(
 		Genre genre,

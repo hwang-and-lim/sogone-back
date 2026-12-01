@@ -10,7 +10,9 @@ import java.util.function.Supplier;
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.external.appleMusic.dto.AppleAlbum;
+import org.example.sogone.external.appleMusic.dto.AppleAlbumResponse;
 import org.example.sogone.external.appleMusic.dto.AppleArtist;
+import org.example.sogone.external.appleMusic.dto.AppleArtistResponse;
 import org.example.sogone.external.appleMusic.dto.AppleArtwork;
 import org.example.sogone.external.appleMusic.dto.AppleRelationship;
 import org.example.sogone.external.appleMusic.dto.AppleSearchResponse;
@@ -35,6 +37,8 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AppleMusicClient {
 	private static final String SONG_INCLUDE = "albums,artists";
+	private static final String ALBUM_INCLUDE = "artists,tracks";
+	private static final String ARTIST_INCLUDE = "albums";   // 아티스트에는 tracks 관계가 없다
 	private static final String SEARCH_TYPE_SONGS = "songs";
 	private static final String SEARCH_TYPE_ALL = "songs,albums,artists";
 	private static final int UNIFIED_SEARCH_LIMIT = 5;
@@ -52,6 +56,24 @@ public class AppleMusicClient {
 		return Optional.ofNullable(response)
 			.map(AppleTrackResponse::first)
 			.map(this::toTrack);
+	}
+
+	public Optional<CatalogAlbumDetail> getAlbum(String appleId) {
+		AppleAlbumResponse response = call(() ->
+			api.album(properties.storefront(), appleId, ALBUM_INCLUDE, properties.language()));
+
+		return Optional.ofNullable(response)
+			.map(AppleAlbumResponse::first)
+			.map(this::toAlbumDetail);
+	}
+
+	public Optional<CatalogArtistDetail> getArtist(String appleId) {
+		AppleArtistResponse response = call(() ->
+			api.artist(properties.storefront(), appleId, ARTIST_INCLUDE, properties.language()));
+
+		return Optional.ofNullable(response)
+			.map(AppleArtistResponse::first)
+			.map(this::toArtistDetail);
 	}
 
 	public List<CatalogTrack> searchTracks(String term, int limit, Integer offset) {
@@ -174,6 +196,20 @@ public class AppleMusicClient {
 		);
 	}
 
+	private CatalogAlbumDetail toAlbumDetail(AppleAlbum album) {
+		AppleAlbum.Relationships rel = album.relationships();
+
+		List<CatalogArtist> artists =
+			(rel == null || rel.artists() == null) ? List.of() : mapAll(rel.artists(), this::toArtist);
+		List<CatalogTrack> tracks = (rel == null || rel.tracks() == null) ? List.of()
+			: nullToEmpty(rel.tracks().data()).stream()
+			  .filter(t -> SEARCH_TYPE_SONGS.equals(t.type()))   // 뮤직비디오 제외
+			  .map(this::toTrack)
+			  .toList();
+
+		return new CatalogAlbumDetail(toAlbum(album), artists, tracks);
+	}
+
 	private CatalogArtist toArtist(AppleArtist artist) {
 		AppleArtist.Attributes a = artist.attributes();
 		return new CatalogArtist(
@@ -182,6 +218,17 @@ public class AppleMusicClient {
 			a == null ? null : (a.artwork() == null) ? null : a.artwork().url(),
 			a == null ? null : a.url()
 		);
+	}
+
+	private CatalogArtistDetail toArtistDetail(AppleArtist artist) {
+		AppleArtist.Relationships rel = artist.relationships();
+
+		List<CatalogAlbum> albums = (rel == null) ? List.of() : mapAll(rel.albums(), this::toAlbum);
+		// 아티스트 대표 장르를 정하는 데 쓰는 장르 이름 (attributes가 없으면 빈 목록)
+		List<String> genreNames = (artist.attributes() == null) ? List.of()
+			: filterGenres(artist.attributes().genreNames());
+
+		return new CatalogArtistDetail(toArtist(artist), genreNames, albums);
 	}
 
 	private LocalDate parseReleaseDate(String value) {

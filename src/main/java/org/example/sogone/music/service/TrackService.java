@@ -22,6 +22,7 @@ public class TrackService {
 		}
 
 		return trackQueryService.findByAppleId(appleId)
+			.filter(response -> !response.artists().isEmpty())
 			.orElseGet(() -> fetchAndSave(appleId));
 	}
 
@@ -29,7 +30,7 @@ public class TrackService {
 		CatalogTrack catalog = appleMusicClient.getTrack(appleId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_FOUND));
 
-		catalogUpsertService.upsert(catalog);
+		catalogUpsertService.trackUpsert(catalog);
 
 		return trackQueryService.findByAppleId(catalog.appleId())
 			.orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_FOUND));

@@ -223,4 +223,35 @@ public class CatalogUpsertRepository {
 			.toArray(SqlParameterSource[]::new);
 		jdbc.batchUpdate(sql, batch);
 	}
+
+	/** 앨범 상세로 저장 완료 표시. AlbumQueryService는 이 값이 있는 앨범만 완전한 데이터로 본다 */
+	public void markAlbumDetailSynced(Long albumId) {
+		jdbc.update("UPDATE albums SET detail_synced_at = now() WHERE id = :albumId", Map.of("albumId", albumId));
+	}
+
+	/** 아티스트 상세로 저장 완료 표시. ArtistQueryService는 이 값이 있는 아티스트만 완전한 데이터로 본다 */
+	public void markArtistDetailSynced(Long artistId) {
+		jdbc.update("UPDATE artists SET detail_synced_at = now() WHERE id = :artistId", Map.of("artistId", artistId));
+	}
+
+	public void deleteAlbumArtists(Long albumId) {
+		jdbc.update("DELETE FROM album_artists WHERE album_id = :albumId", Map.of("albumId", albumId));
+	}
+
+	public void updateArtistPrimaryGenre(Long artistId, Long genreId) {
+		jdbc.update(
+			"UPDATE artists SET primary_genre_id = :genreId WHERE id = :artistId",
+			Map.of("genreId", genreId, "artistId", artistId));
+	}
+	
+	public void insertAlbumArtistIfAbsent(Long albumId, Long artistId) {
+		String sql = """
+			INSERT INTO album_artists (album_id, artist_id, position)
+			SELECT :albumId, :artistId, COALESCE(MAX(position) + 1, 0)
+			FROM album_artists
+			WHERE album_id = :albumId
+			ON CONFLICT DO NOTHING
+			""";
+		jdbc.update(sql, Map.of("albumId", albumId, "artistId", artistId));
+	}
 }

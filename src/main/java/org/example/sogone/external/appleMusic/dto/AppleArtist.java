@@ -17,7 +17,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public record AppleArtist(
 	String id,
 	String type,
-	Attributes attributes
+	Attributes attributes,
+	Relationships relationships
 ) {
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record Attributes(
@@ -28,4 +29,13 @@ public record AppleArtist(
 	) {
 	}
 
+	/**
+	 * include=albums 로 함께 오는 관계.
+	 * Apple 아티스트에는 곡(tracks) 관계가 없다 (인기곡은 views=top-songs 별도 기능)
+	 */
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Relationships(
+		AppleRelationship<AppleAlbum> albums
+	) {
+	}
 }

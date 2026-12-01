@@ -128,8 +128,8 @@ class TrackServiceIntegrationTest extends IntegrationTestSupport {
 
 	@Test
 	void 같은_곡을_두_번_upsert하면_행이_늘지_않고_값만_갱신된다() {
-		Long firstId = catalogUpsertService.upsert(catalogTrack(List.of("K-Pop")));
-		Long secondId = catalogUpsertService.upsert(catalogTrack(List.of("K-Pop"), "바뀐 제목"));
+		Long firstId = catalogUpsertService.trackUpsert(catalogTrack(List.of("K-Pop")));
+		Long secondId = catalogUpsertService.trackUpsert(catalogTrack(List.of("K-Pop"), "바뀐 제목"));
 
 		assertThat(secondId).isEqualTo(firstId);
 		assertThat(countByAppleId("tracks", trackId)).isEqualTo(1);
@@ -144,7 +144,7 @@ class TrackServiceIntegrationTest extends IntegrationTestSupport {
 	void 앨범_정보가_없으면_저장하지_않고_전부_롤백된다() {
 		CatalogTrack noAlbum = withAlbum(catalogTrack(List.of("K-Pop")), null);
 
-		assertThatThrownBy(() -> catalogUpsertService.upsert(noAlbum))
+		assertThatThrownBy(() -> catalogUpsertService.trackUpsert(noAlbum))
 			.isInstanceOf(BusinessException.class);
 
 		assertThat(countByAppleId("tracks", trackId)).isZero();
@@ -156,7 +156,7 @@ class TrackServiceIntegrationTest extends IntegrationTestSupport {
 		CatalogTrack track = catalogTrack(List.of("K-Pop"));
 		CatalogTrack noArtistName = withArtists(track, List.of(new CatalogArtist(artistId, null, null, null)));
 
-		catalogUpsertService.upsert(noArtistName);
+		catalogUpsertService.trackUpsert(noArtistName);
 
 		assertThat(jdbcTemplate.queryForObject(
 			"SELECT name FROM artists WHERE apple_id = ?", String.class, artistId))
