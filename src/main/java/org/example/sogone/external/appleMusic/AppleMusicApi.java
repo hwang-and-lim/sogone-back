@@ -1,5 +1,7 @@
 package org.example.sogone.external.appleMusic;
 
+import org.example.sogone.external.appleMusic.dto.AppleAlbumResponse;
+import org.example.sogone.external.appleMusic.dto.AppleArtistResponse;
 import org.example.sogone.external.appleMusic.dto.AppleSearchResponse;
 import org.example.sogone.external.appleMusic.dto.AppleTrackResponse;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +27,22 @@ public interface AppleMusicApi {
 
 	@GetExchange("/songs/{id}")
 	AppleTrackResponse track(
+		@PathVariable String storefront,
+		@PathVariable String id,
+		@RequestParam(required = false) String include,
+		@RequestParam("l") String language
+	);
+
+	@GetExchange("/albums/{id}")
+	AppleAlbumResponse album(
+		@PathVariable String storefront,
+		@PathVariable String id,
+		@RequestParam(required = false) String include,
+		@RequestParam("l") String language
+	);
+
+	@GetExchange("/artists/{id}")
+	AppleArtistResponse artist(
 		@PathVariable String storefront,
 		@PathVariable String id,
 		@RequestParam(required = false) String include,

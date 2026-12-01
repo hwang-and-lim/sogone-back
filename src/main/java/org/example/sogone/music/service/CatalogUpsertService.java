@@ -7,7 +7,9 @@ import java.util.Objects;
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.external.appleMusic.CatalogAlbum;
+import org.example.sogone.external.appleMusic.CatalogAlbumDetail;
 import org.example.sogone.external.appleMusic.CatalogArtist;
+import org.example.sogone.external.appleMusic.CatalogArtistDetail;
 import org.example.sogone.external.appleMusic.CatalogTrack;
 import org.example.sogone.music.repository.CatalogUpsertRepository;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Apple 데이터를 카탈로그 테이블에 저장한다.
+ * - public 메서드: "무엇을 어떤 순서로 저장하는지"만 담당 (곡 단위 / 앨범 단위)
+ * - private 메서드: 두 흐름이 같이 쓰는 저장 규칙 (장르 매핑, 아티스트·앨범·곡 한 건 저장)
+ * 각 public 메서드는 한 트랜잭션 → 중간 실패 시 전부 롤백
+ */
 @Service
 @RequiredArgsConstructor
 public class CatalogUpsertService {
@@ -22,57 +30,156 @@ public class CatalogUpsertService {
 
 	private final CatalogUpsertRepository catalogUpsertRepository;
 
-	/** @return 저장(또는 갱신)된 곡의 DB id */
+	/* ======================= 곡 단위 저장 (곡 상세 조회) ======================= */
+
+	/**
+	 * 곡 하나 + 그 곡의 앨범·아티스트·장르 저장.
+	 * @return 곡 DB id
+	 */
 	@Transactional
-	public Long upsert(CatalogTrack track) {
+	public Long trackUpsert(CatalogTrack track) {
 		CatalogAlbum album = track.album();
-		// tracks.album_id가 NOT NULL → 앨범 정보 없이는 곡을 저장할 수 없다
+		// tracks.album_id NOT NULL → 앨범 없이는 곡 저장 불가
 		if (album == null) {
 			throw new BusinessException(ErrorCode.TRACK_NOT_FOUND);
 		}
 
-		// ① 장르: 곡 장르를 소곤 장르 id 목록으로 (첫 번째 = 대표 장르)
-		List<Long> trackGenreIds = mapGenres(track.genreNames());
-		Long primaryGenreId = trackGenreIds.getFirst();
-		// 앨범 장르가 매핑되면 그걸, 아니면 곡 대표 장르를 앨범 대표 장르로
-		Long albumGenreId = mapGenres(album.genreNames()).getFirst();
+		// 아티스트 대표 장르는 이 곡의 대표 장르로 (곡 응답만으로는 아티스트 장르를 알 수 없음)
+		Long trackPrimaryGenreId = mapGenres(track.genreNames()).getFirst();
+		List<Long> artistIds = upsertArtists(track.artists(), track.artistName(), trackPrimaryGenreId);
 
-		// ② 아티스트: 곡의 아티스트들을 순서대로 upsert → DB id 목록
-		List<Long> artistIds = track.artists().stream()
-			.filter(a -> a.appleId() != null)                     // id 없는 아티스트는 저장 불가
-			.map(a -> catalogUpsertRepository.upsertArtist(a, artistName(a, track), primaryGenreId))
-			.distinct()                                           // 같은 아티스트 중복 → PK 충돌 방지
-			.toList();
-
-		// ③ 앨범
-		String albumArtistName = Objects.requireNonNullElse(album.artistName(), track.artistName());
-		Long albumId = catalogUpsertRepository.upsertAlbum(album, albumArtistName, albumGenreId);
-
-		// ④ 앨범-아티스트: 곡 조회로는 앨범 아티스트를 알 수 없어 곡 아티스트로 대신 채운다
+		Long albumId = upsertAlbumRow(album, track.artistName());
+		// 앨범 아티스트를 모르니 곡 아티스트로 "추가만" 한다.
+		// 앨범 상세로 정확한 값이 이미 들어가 있으면 DO NOTHING이라 덮어쓰지 않음
 		catalogUpsertRepository.insertAlbumArtists(albumId, artistIds);
 
-		// ⑤ 곡
-		Long trackId = catalogUpsertRepository.upsertTrack(track, albumId, toInteger(track.durationMs()));
-
-		// ⑥ 곡-아티스트, ⑦ 곡-장르
+		Long trackId = upsertTrackRow(track, albumId);
 		catalogUpsertRepository.insertTrackArtists(trackId, artistIds);
-		catalogUpsertRepository.insertTrackGenres(trackId, trackGenreIds);
+		return trackId;
+	}
 
+	/* ======================= 앨범 단위 저장 (앨범 상세 조회) ======================= */
+
+	/**
+	 * 앨범 + 앨범 아티스트 + 수록곡(곡·장르) 저장.
+	 * A안: 수록곡의 track_artists는 저장하지 않는다 (include가 한 단계라 곡별 아티스트를 모름).
+	 *      아티스트가 빈 곡은 곡 상세 조회 때 TrackService가 Apple에서 다시 가져와 채운다
+	 * @return 앨범 DB id
+	 */
+	@Transactional
+	public Long albumUpsert(CatalogAlbumDetail detail) {
+		CatalogAlbum album = detail.album();
+		if (album == null) {
+			throw new BusinessException(ErrorCode.ALBUM_NOT_FOUND);
+		}
+
+		// ① 앨범 저장 (대표 장르 매핑 포함)
+		Long albumId = upsertAlbumRow(album, album.artistName());
+
+		// ② 앨범 아티스트: 이 앨범의 대표 장르를 아티스트 대표 장르로 사용 (처음 저장될 때만 반영됨)
+		Long albumPrimaryGenreId = mapGenres(album.genreNames()).getFirst();
+		List<Long> artistIds = upsertArtists(detail.artists(), album.artistName(), albumPrimaryGenreId);
+
+		// ③ 앨범-아티스트 "교체": 곡 upsert가 넣어 둔 근사값(피처링 포함)을 정확한 값으로 바꾼다
+		//    같은 트랜잭션이라 DELETE~INSERT 사이의 빈 상태는 다른 요청에 보이지 않는다
+		catalogUpsertRepository.deleteAlbumArtists(albumId);
+		catalogUpsertRepository.insertAlbumArtists(albumId, artistIds);
+
+		// ④ 수록곡: 곡 + 곡 장르만 저장 (track_artists는 비워 둠 → 곡 상세에서 보충)
+		for (CatalogTrack track : detail.tracks()) {
+			upsertTrackRow(track, albumId);
+		}
+
+		// ⑤ 완전한 앨범으로 표시 → 이후 앨범 상세 조회는 DB에서 응답
+		catalogUpsertRepository.markAlbumDetailSynced(albumId);
+		return albumId;
+	}
+
+	/* ======================= 아티스트 단위 저장 (아티스트 상세 조회) ======================= */
+
+	/**
+	 * 아티스트(이미지·장르 포함) + 아티스트의 앨범들 저장.
+	 * - 앨범의 수록곡은 이 응답에 없으므로 저장하지 않는다 (앨범 상세 조회 때 채워짐)
+	 * - album_artists는 "추가만": 아티스트 응답은 앨범의 전체 아티스트를 모르기 때문
+	 * @return 아티스트 DB id
+	 */
+	@Transactional
+	public Long artistUpsert(CatalogArtistDetail detail) {
+		CatalogArtist artist = detail.artist();
+		// 상세 조회인데 id·이름이 없다면 저장할 수 없는 응답 → 404로 처리
+		if (artist == null || artist.appleId() == null || artist.name() == null) {
+			throw new BusinessException(ErrorCode.ARTIST_NOT_FOUND);
+		}
+
+		// ① 아티스트 대표 장르: 아티스트 응답의 장르가 가장 정확 (매핑 없으면 '기타')
+		Long genreId = mapGenres(detail.genreNames()).getFirst();
+
+		// ② 아티스트 upsert: 이름·이미지·URL 갱신 (COALESCE라 이미지가 null이면 기존 값 유지)
+		Long artistId = catalogUpsertRepository.upsertArtist(artist, artist.name(), genreId);
+
+		// ③ 대표 장르는 upsert에서 갱신되지 않으므로 상세 저장 때만 따로 갱신
+		catalogUpsertRepository.updateArtistPrimaryGenre(artistId, genreId);
+
+		// ④ 앨범들: 앨범 행 upsert + 이 아티스트와의 연결 "추가"
+		for (CatalogAlbum album : detail.albums()) {
+			Long albumId = upsertAlbumRow(album, artist.name());   // 앨범 장르 매핑 포함
+			catalogUpsertRepository.insertAlbumArtistIfAbsent(albumId, artistId);
+		}
+
+		// ⑤ 완전한 아티스트로 표시 → 이후 아티스트 상세 조회는 DB에서 응답
+		catalogUpsertRepository.markArtistDetailSynced(artistId);
+		return artistId;
+	}
+
+	/* ======================= 공통 저장 규칙 ======================= */
+
+	/**
+	 * 아티스트 목록 upsert → DB id 목록 (입력 순서 유지 = position).
+	 * @param fallbackName 아티스트 이름이 없을 때 쓸 이름 (artists.name NOT NULL)
+	 * @param genreId      처음 저장되는 아티스트의 대표 장르
+	 */
+	private List<Long> upsertArtists(List<CatalogArtist> artists, String fallbackName, Long genreId) {
+		if (artists == null) {
+			return List.of();
+		}
+		return artists.stream()
+			.filter(a -> a.appleId() != null)                        // id 없으면 저장 불가
+			.map(a -> catalogUpsertRepository.upsertArtist(
+				a, Objects.requireNonNullElse(a.name(), fallbackName), genreId))
+			.distinct()                                              // 같은 아티스트 중복 → 연결 PK 충돌 방지
+			.toList();
+	}
+
+	/**
+	 * 앨범 한 건 upsert (대표 장르 매핑 포함) → 앨범 DB id.
+	 * @param fallbackArtistName album.artistName()이 없을 때 쓸 표시 이름 (NOT NULL 컬럼)
+	 */
+	private Long upsertAlbumRow(CatalogAlbum album, String fallbackArtistName) {
+		Long albumGenreId = mapGenres(album.genreNames()).getFirst();
+		String displayName = Objects.requireNonNullElse(album.artistName(), fallbackArtistName);
+		return catalogUpsertRepository.upsertAlbum(album, displayName, albumGenreId);
+	}
+
+	/**
+	 * 곡 한 건 upsert + 곡 장르 연결 → 곡 DB id.
+	 * track.album()은 보지 않고 albumId를 받는다 (앨범 수록곡은 album 필드가 비어 있으므로)
+	 */
+	private Long upsertTrackRow(CatalogTrack track, Long albumId) {
+		Long trackId = catalogUpsertRepository.upsertTrack(track, albumId, toInteger(track.durationMs()));
+		catalogUpsertRepository.insertTrackGenres(trackId, mapGenres(track.genreNames()));
 		return trackId;
 	}
 
 	/**
-	 * Apple 장르 이름 목록 → 소곤 장르 id 목록.
-	 * - Apple 순서 유지 (Apple은 대표 장르를 앞에 준다)
-	 * - 여러 Apple 장르가 같은 소곤 장르로 묶이면 중복 제거 (track_genres PK 충돌 방지)
-	 * - 하나도 매핑 안 되면 ['기타'] → 결과가 비지 않으므로 getFirst()가 안전
+	 * Apple 장르 이름 목록 → 소곤 장르 id 목록 (Apple 순서 유지, 중복 제거).
+	 * 하나도 매핑 안 되면 ['기타'] → 항상 비어 있지 않으므로 getFirst()가 안전
 	 */
 	private List<Long> mapGenres(List<String> appleGenreNames) {
 		List<String> names = appleGenreNames == null ? List.of() : appleGenreNames;
 		Map<String, Long> mapped = catalogUpsertRepository.findGenreIdsByAppleNames(names);
 
 		List<Long> ids = names.stream()
-			.map(mapped::get)          // 매핑 없는 이름은 null
+			.map(mapped::get)
 			.filter(Objects::nonNull)
 			.distinct()
 			.toList();
@@ -82,12 +189,7 @@ public class CatalogUpsertService {
 			: ids;
 	}
 
-	// artists.name은 NOT NULL. include로 온 아티스트는 attributes가 없을 수 있어 곡 아티스트명으로 대체
-	private String artistName(CatalogArtist artist, CatalogTrack track) {
-		return Objects.requireNonNullElse(artist.name(), track.artistName());
-	}
-
-	// CatalogTrack은 Long, DB는 INT. null은 그대로, 범위 초과면 예외 (곡 길이로는 사실상 불가능)
+	// CatalogTrack은 Long, DB는 INT. null 유지, 범위 초과 시 예외
 	private Integer toInteger(Long value) {
 		return value == null ? null : Math.toIntExact(value);
 	}

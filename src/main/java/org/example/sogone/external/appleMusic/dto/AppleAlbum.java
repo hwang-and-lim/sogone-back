@@ -15,7 +15,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public record AppleAlbum(
 	String id,
 	String type,
-	Attributes attributes
+	Attributes attributes,
+	Relationships relationships
 ) {
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record Attributes(
@@ -30,6 +31,13 @@ public record AppleAlbum(
 		List<String> genreNames,
 		String url,
 		AppleArtwork artwork
+	) {
+	}
+
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Relationships(
+		AppleRelationship<AppleTrack> tracks,
+		AppleRelationship<AppleArtist> artists
 	) {
 	}
 }
