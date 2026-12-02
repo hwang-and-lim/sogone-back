@@ -26,6 +26,7 @@ public enum ErrorCode {
 	// 403 Forbidden
 	FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
 	USER_RESTRICTED(HttpStatus.FORBIDDEN, "제한된 계정입니다."),
+	REVIEW_REMOVED(HttpStatus.FORBIDDEN, "운영자가 지운 리뷰는 다시 쓸 수 없습니다."),
 
 	// 404 Not Found
 	NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
@@ -38,6 +39,8 @@ public enum ErrorCode {
 	COLLECTION_NOT_FOUND(HttpStatus.NOT_FOUND, "컬렉션을 찾을 수 없습니다."),
 	GENRE_NOT_FOUND(HttpStatus.NOT_FOUND, "장르를 찾을 수 없습니다."),
 	TAG_NOT_FOUND(HttpStatus.NOT_FOUND, "태그를 찾을 수 없습니다."),
+	RATING_NOT_FOUND(HttpStatus.NOT_FOUND, "평가를 찾을 수 없습니다."),
+	REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
 
 	// 405 Not Allowed
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
