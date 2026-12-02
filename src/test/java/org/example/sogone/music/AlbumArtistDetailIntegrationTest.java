@@ -126,23 +126,28 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 		trackService.getTrack(track2Id, null);
 
 		given(appleMusicClient.getArtist(mainArtistId)).willReturn(Optional.of(artistDetail()));
-		ArtistResponse response = artistService.getArtist(mainArtistId);
+		ArtistResponse response = artistService.getArtist(mainArtistId, null);
 
 		verify(appleMusicClient, times(1)).getArtist(mainArtistId);
 		assertThat(response.artworkUrl()).isEqualTo("https://example.com/artist/{w}x{h}.jpg");
-		assertThat(response.primaryGenre().slug()).isEqualTo("hip-hop");
+		assertThat(response.genres()).extracting("slug").containsExactly("hip-hop");
 		assertThat(response.albums()).extracting("appleId").contains(albumId);
 	}
 
 	@Test
-	void 아티스트_상세를_두_번_조회하면_두_번째는_DB에서_응답한다() {
+	void 아티스트_상세를_두_번_조회해도_저장은_한_번만_하고_같은_응답을_준다() {
+		// 인기곡 등은 DB에 다 담기지 않아 매번 Apple 뷰를 쓴다 (실제로는 Redis 12시간 캐시라 Apple 재호출 없음)
 		given(appleMusicClient.getArtist(mainArtistId)).willReturn(Optional.of(artistDetail()));
 
-		ArtistResponse first = artistService.getArtist(mainArtistId);
-		ArtistResponse second = artistService.getArtist(mainArtistId);
+		ArtistResponse first = artistService.getArtist(mainArtistId, null);
+		java.time.Instant syncedAt = jdbcTemplate.queryForObject(
+			"SELECT detail_synced_at FROM artists WHERE apple_id = ?", java.sql.Timestamp.class, mainArtistId).toInstant();
+		ArtistResponse second = artistService.getArtist(mainArtistId, null);
 
 		assertThat(second).isEqualTo(first);
-		verify(appleMusicClient, times(1)).getArtist(mainArtistId);
+		assertThat(jdbcTemplate.queryForObject(
+			"SELECT detail_synced_at FROM artists WHERE apple_id = ?", java.sql.Timestamp.class, mainArtistId).toInstant())
+			.isEqualTo(syncedAt);   // 두 번째는 upsert하지 않음
 	}
 
 	@Test
@@ -153,7 +158,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 
 		// 피처링 가수의 상세 조회 → 같은 앨범이 앨범 목록에 포함
 		given(appleMusicClient.getArtist(featArtistId)).willReturn(Optional.of(featArtistDetail()));
-		artistService.getArtist(featArtistId);
+		artistService.getArtist(featArtistId, null);
 
 		List<Integer> positions = jdbcTemplate.queryForList("""
 			SELECT aa.position FROM album_artists aa
@@ -171,7 +176,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 
 		assertThatThrownBy(() -> albumService.getAlbum(albumId, null))
 			.hasFieldOrPropertyWithValue("errorCode", org.example.sogone.exception.ErrorCode.ALBUM_NOT_FOUND);
-		assertThatThrownBy(() -> artistService.getArtist(mainArtistId))
+		assertThatThrownBy(() -> artistService.getArtist(mainArtistId, null))
 			.hasFieldOrPropertyWithValue("errorCode", org.example.sogone.exception.ErrorCode.ARTIST_NOT_FOUND);
 	}
 
@@ -217,13 +222,13 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 		return new CatalogArtistDetail(
 			mainArtist("https://example.com/artist/{w}x{h}.jpg"),
 			List.of("힙합/랩"),
-			List.of(album()));
+			List.of(album()), List.of(), List.of(), null);
 	}
 
 	private CatalogArtistDetail featArtistDetail() {
 		return new CatalogArtistDetail(
 			new CatalogArtist(featArtistId, "피처링 가수", "https://example.com/feat/{w}x{h}.jpg", null),
 			List.of("힙합/랩"),
-			List.of(album()));
+			List.of(album()), List.of(), List.of(), null);
 	}
 }

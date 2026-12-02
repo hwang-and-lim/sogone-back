@@ -24,6 +24,7 @@ import org.example.sogone.external.appleMusic.stats.AppleApiPurpose;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,7 +44,8 @@ import lombok.extern.slf4j.Slf4j;
 public class AppleMusicClient {
 	private static final String SONG_INCLUDE = "albums,artists";
 	private static final String ALBUM_INCLUDE = "artists,tracks";
-	private static final String ARTIST_INCLUDE = "albums";   // 아티스트에는 tracks 관계가 없다
+	// 아티스트 상세: 인기곡·정규 앨범·비슷한 아티스트 (Apple이 정리해 둔 뷰)
+	private static final String ARTIST_VIEWS = "top-songs,full-albums,similar-artists";
 	private static final String SEARCH_TYPE_SONGS = "songs";
 	private static final String SEARCH_TYPE_ALL = "songs,albums,artists";
 	private static final int UNIFIED_SEARCH_LIMIT = 5;
@@ -79,11 +81,26 @@ public class AppleMusicClient {
 	@Cacheable(cacheNames = CacheNames.APPLE_ARTIST, key = "#appleId", unless = "#result == null")
 	public Optional<CatalogArtistDetail> getArtist(String appleId) {
 		AppleArtistResponse response = call(AppleApiPurpose.ARTIST, () ->
-			api.artist(properties.storefront(), appleId, ARTIST_INCLUDE, properties.language()));
+			api.artist(properties.storefront(), appleId, ARTIST_VIEWS, properties.language()));
 
 		return Optional.ofNullable(response)
 			.map(AppleArtistResponse::first)
 			.map(this::toArtistDetail);
+	}
+
+	/**
+	 * 디스코그래피 다음 페이지 (정규 앨범). 첫 페이지는 getArtist의 albums에 들어 있다.
+	 * 없는 아티스트(404)면 빈 페이지
+	 */
+	@Cacheable(cacheNames = CacheNames.APPLE_ARTIST_ALBUMS, key = "#appleId + ':' + #offset")
+	public CatalogAlbumPage getArtistAlbums(String appleId, int offset) {
+		AppleRelationship<AppleAlbum> response = call(AppleApiPurpose.ARTIST, () ->
+			api.artistFullAlbums(properties.storefront(), appleId, offset, properties.language()));
+
+		if (response == null) {
+			return CatalogAlbumPage.empty();
+		}
+		return new CatalogAlbumPage(mapAll(response, this::toAlbum), nextOffset(response.next()));
 	}
 
 	// 키: 정규화한 검색어 + limit + offset (types는 songs로 고정이라 캐시 이름으로 구분)
@@ -220,14 +237,43 @@ public class AppleMusicClient {
 	}
 
 	private CatalogArtistDetail toArtistDetail(AppleArtist artist) {
-		AppleArtist.Relationships rel = artist.relationships();
+		AppleArtist.Views views = artist.views();
 
-		List<CatalogAlbum> albums = (rel == null) ? List.of() : mapAll(rel.albums(), this::toAlbum);
 		// 아티스트 대표 장르를 정하는 데 쓰는 장르 이름 (attributes가 없으면 빈 목록)
 		List<String> genreNames = (artist.attributes() == null) ? List.of()
 			: filterGenres(artist.attributes().genreNames());
 
-		return new CatalogArtistDetail(toArtist(artist), genreNames, albums);
+		if (views == null) {
+			return new CatalogArtistDetail(toArtist(artist), genreNames, List.of(), List.of(), List.of(), null);
+		}
+
+		List<CatalogTrack> topTracks = (views.topSongs() == null) ? List.of()
+			: nullToEmpty(views.topSongs().data()).stream()
+				.filter(t -> SEARCH_TYPE_SONGS.equals(t.type()))   // 뮤직비디오 제외
+				.map(this::toTrack)
+				.toList();
+
+		return new CatalogArtistDetail(
+			toArtist(artist),
+			genreNames,
+			mapAll(views.fullAlbums(), this::toAlbum),
+			topTracks,
+			mapAll(views.similarArtists(), this::toArtist),
+			views.fullAlbums() == null ? null : nextOffset(views.fullAlbums().next()));
+	}
+
+	/** Apple next 링크(예: /v1/catalog/kr/artists/1/view/full-albums?offset=25)에서 offset만 꺼낸다. 없으면 null */
+	private Integer nextOffset(String next) {
+		if (next == null || next.isBlank()) {
+			return null;
+		}
+		String offset = UriComponentsBuilder.fromUriString(next).build().getQueryParams().getFirst("offset");
+		try {
+			return offset == null ? null : Integer.valueOf(offset);
+		} catch (NumberFormatException e) {
+			log.warn("Apple next 링크의 offset을 읽을 수 없음 : {}", next);
+			return null;
+		}
 	}
 
 	private LocalDate parseReleaseDate(String value) {

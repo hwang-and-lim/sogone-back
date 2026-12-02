@@ -1,0 +1,67 @@
+{
+  "data": [
+    {
+      "id": "159260351",
+      "type": "artists",
+      "attributes": {
+        "name": "테스트 아티스트",
+        "genreNames": ["힙합/랩", "음악"],
+        "url": "https://music.apple.com/kr/artist/test/159260351",
+        "artwork": { "url": "https://is1-ssl.mzstatic.com/image/thumb/artist/{w}x{h}bb.jpg" }
+      },
+      "views": {
+        "top-songs": {
+          "href": "/v1/catalog/kr/artists/159260351/view/top-songs",
+          "attributes": { "title": "인기곡" },
+          "data": [
+            {
+              "id": "1440857799", "type": "songs",
+              "attributes": {
+                "name": "인기곡 1", "artistName": "테스트 아티스트", "albumName": "테스트 앨범",
+                "releaseDate": "2025-04-11", "genreNames": ["힙합/랩"],
+                "artwork": { "url": "https://is1-ssl.mzstatic.com/image/thumb/song/{w}x{h}bb.jpg" },
+                "previews": [ { "url": "https://audio-ssl.itunes.apple.com/1.m4a" } ],
+                "playParams": { "id": "1440857799", "kind": "song" }
+              }
+            },
+            {
+              "id": "1500000001", "type": "music-videos",
+              "attributes": { "name": "뮤직비디오", "artistName": "테스트 아티스트" }
+            },
+            {
+              "id": "1440857800", "type": "songs",
+              "attributes": {
+                "name": "인기곡 2", "artistName": "테스트 아티스트", "albumName": "두 번째 앨범",
+                "releaseDate": "2024", "genreNames": ["힙합/랩"],
+                "playParams": { "id": "1440857800", "kind": "song" }
+              }
+            }
+          ]
+        },
+        "full-albums": {
+          "href": "/v1/catalog/kr/artists/159260351/view/full-albums",
+          "next": "/v1/catalog/kr/artists/159260351/view/full-albums?offset=25",
+          "attributes": { "title": "앨범" },
+          "data": [
+            {
+              "id": "1440857781", "type": "albums",
+              "attributes": {
+                "name": "테스트 앨범", "artistName": "테스트 아티스트", "releaseDate": "2025-04-11",
+                "trackCount": 10, "isSingle": false, "genreNames": ["힙합/랩"],
+                "artwork": { "url": "https://is1-ssl.mzstatic.com/image/thumb/album/{w}x{h}bb.jpg", "bgColor": "2b2d42" }
+              }
+            }
+          ]
+        },
+        "similar-artists": {
+          "href": "/v1/catalog/kr/artists/159260351/view/similar-artists",
+          "attributes": { "title": "비슷한 아티스트" },
+          "data": [
+            { "id": "200000001", "type": "artists", "attributes": { "name": "비슷한 가수 1", "artwork": { "url": "https://example.com/s1/{w}x{h}bb.jpg" } } },
+            { "id": "200000002", "type": "artists", "attributes": { "name": "비슷한 가수 2" } }
+          ]
+        }
+      }
+    }
+  ]
+}
