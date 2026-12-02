@@ -26,7 +26,7 @@ public class UserRatingQueryRepository {
 	private final NamedParameterJdbcTemplate jdbc;
 
 	public List<UserRatingItem> findRatings(RatingTarget target, Long ownerId, Long viewerId, boolean owner,
-		Integer score, UserRatingSort sort, int limit, long offset) {
+		Integer score, boolean reviewOnly, UserRatingSort sort, int limit, long offset) {
 		String order = switch (sort) {
 			case LATEST -> "r.updated_at DESC, r.id DESC";
 			case SCORE_DESC -> "r.score DESC, r.updated_at DESC, r.id DESC";
@@ -50,17 +50,19 @@ public class UserRatingQueryRepository {
 			%s
 			WHERE r.user_id = :ownerId
 			  AND (CAST(:score AS INT) IS NULL OR r.score = :score)
+			  %s
 			ORDER BY %s
 			LIMIT :limit OFFSET :offset
-			""".formatted(catalogColumns, target.likeColumn, target.ratingTable, catalogJoin, order);
+			""".formatted(catalogColumns, target.likeColumn, target.ratingTable, catalogJoin, reviewFilter(reviewOnly, owner, "r."), order);
 
 		return jdbc.query(sql, params(ownerId, score).addValue("viewerId", viewerId)
 			.addValue("limit", limit).addValue("offset", offset), (rs, n) -> toItem(rs, target, owner));
 	}
 
-	public long count(RatingTarget target, Long ownerId, Integer score) {
+	public long count(RatingTarget target, Long ownerId, Integer score, boolean owner, boolean reviewOnly) {
 		Long count = jdbc.queryForObject("SELECT count(*) FROM " + target.ratingTable
-				+ " WHERE user_id = :ownerId AND (CAST(:score AS INT) IS NULL OR score = :score)",
+				+ " WHERE user_id = :ownerId AND (CAST(:score AS INT) IS NULL OR score = :score) "
+				+ reviewFilter(reviewOnly, owner, ""),
 			params(ownerId, score), Long.class);
 		return count == null ? 0 : count;
 	}
@@ -75,6 +77,15 @@ public class UserRatingQueryRepository {
 			Map.of("ownerId", ownerId),
 			(RowCallbackHandler)rs -> counts.put(String.valueOf(rs.getInt("score")), rs.getInt("cnt")));
 		return counts;
+	}
+
+	/** 리뷰만: 리뷰가 있고, 남이 보면 공개·정상인 것만 */
+	private static String reviewFilter(boolean reviewOnly, boolean owner, String alias) {
+		if (!reviewOnly) {
+			return "";
+		}
+		return owner ? "AND " + alias + "review IS NOT NULL"
+			: "AND " + alias + "review IS NOT NULL AND " + alias + "is_public = true AND " + alias + "review_status = 'NORMAL'";
 	}
 
 	private UserRatingItem toItem(ResultSet rs, RatingTarget target, boolean owner) throws SQLException {
