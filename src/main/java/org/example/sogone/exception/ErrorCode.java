@@ -15,6 +15,7 @@ public enum ErrorCode {
 	NOT_VERIFY_EMAIL(HttpStatus.BAD_REQUEST, "인증되지 않은 이메일입니다."),
 	NO_MATCH_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호가 일치하지 않습니다."),
 	NO_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호로 가입한 계정이 아닙니다."),
+	INVALID_TAG(HttpStatus.BAD_REQUEST, "사용할 수 없는 태그입니다."),
 	CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 팔로우할 수 없습니다."),
 	CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),
 

@@ -16,6 +16,7 @@ import org.example.sogone.rating.repository.RatingRow;
 import org.example.sogone.rating.repository.RatingStatsRepository;
 import org.example.sogone.rating.repository.StatsDelta;
 import org.example.sogone.rating.repository.TrackRatingRepository;
+import org.example.sogone.tag.service.TrackTagService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -35,6 +36,7 @@ public class TrackRatingService {
 	private final RatingQueryRepository ratingQueryRepository;
 	private final TransactionTemplate transactionTemplate;
 	private final CatalogEnsureService catalogEnsureService;
+	private final TrackTagService trackTagService;
 
 	public RatingResponse rate(Long userId, String appleId, RatingRequest request) {
 		Long trackId = catalogEnsureService.ensureTrack(appleId);
@@ -86,7 +88,7 @@ public class TrackRatingService {
 				.orElseThrow(() -> new BusinessException(ErrorCode.RATING_NOT_FOUND));
 
 			trackRatingRepository.deleteReviewLikes(row.id());
-			trackRatingRepository.deleteMyTags(userId, trackId);
+			trackTagService.clearMyTags(userId, trackId);   // 태그 통계(tag_stats)도 함께 되돌린다
 			trackRatingRepository.delete(row.id());
 
 			applyAll(userId, trackId, StatsDelta.deleted(row.score(), row.hasReview()));
