@@ -54,6 +54,18 @@ public class UserController {
 		return ResponseEntity.noContent().build();
 	}
 
+	@PutMapping("/block")
+	public ResponseEntity<Void> block(@PathVariable Long userId, @AuthenticationPrincipal Long me) {
+		userRelationService.block(me, userId);
+		return ResponseEntity.noContent().build();
+	}
+
+	@DeleteMapping("/block")
+	public ResponseEntity<Void> unblock(@PathVariable Long userId, @AuthenticationPrincipal Long me) {
+		userRelationService.unblock(me, userId);
+		return ResponseEntity.noContent().build();
+	}
+
 	@DeleteMapping("/follow")
 	public ResponseEntity<Void> unfollow(@PathVariable Long userId, @AuthenticationPrincipal Long me) {
 		userRelationService.unfollow(me, userId);

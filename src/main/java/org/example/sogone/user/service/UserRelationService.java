@@ -3,6 +3,7 @@ package org.example.sogone.user.service;
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.global.common.PageResponse;
+import org.example.sogone.user.dto.BlockedUserItem;
 import org.example.sogone.user.dto.FollowUserItem;
 import org.example.sogone.user.dto.UserProfileResponse;
 import org.example.sogone.user.repository.UserRelationRepository;
@@ -46,6 +47,39 @@ public class UserRelationService {
 	@Transactional
 	public void unfollow(Long me, Long target) {
 		userRelationRepository.unfollow(me, target);
+	}
+
+	/**
+	 * 차단 (API 문서 4-7): 서로 팔로우 중이었다면 양쪽 팔로우를 모두 지운다 (팔로워 수도 함께).
+	 * 상대에게는 알리지 않는다. 이미 차단했어도 성공
+	 */
+	@Transactional
+	public void block(Long me, Long target) {
+		if (me.equals(target)) {
+			throw new BusinessException(ErrorCode.CANNOT_BLOCK_SELF);
+		}
+		if (!userRelationRepository.isActiveUser(target)) {
+			throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+		}
+		userRelationRepository.block(me, target);
+		userRelationRepository.unfollow(me, target);
+		userRelationRepository.unfollow(target, me);
+	}
+
+	/** 차단 해제. 차단하지 않았어도 성공 (지운 팔로우는 되살리지 않는다) */
+	@Transactional
+	public void unblock(Long me, Long target) {
+		userRelationRepository.unblock(me, target);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<BlockedUserItem> getBlockedUsers(Long me, int page, int size) {
+		if (page < 0) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}
+		int safeSize = Math.min(Math.max(size, 1), PageResponse.MAX_SIZE);
+		return PageResponse.of(userRelationRepository.findBlockedUsers(me, safeSize, (long)page * safeSize),
+			page, safeSize, userRelationRepository.countBlockedUsers(me));
 	}
 
 	@Transactional(readOnly = true)
