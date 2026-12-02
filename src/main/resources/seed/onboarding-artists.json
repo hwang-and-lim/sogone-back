@@ -1,0 +1,15 @@
+{
+  "k-pop": ["BTS", "NewJeans", "IVE", "aespa", "SEVENTEEN", "BLACKPINK", "IU", "LE SSERAFIM", "Stray Kids", "TWICE", "(G)I-DLE", "BIGBANG"],
+  "pop": ["Taylor Swift", "Ed Sheeran", "Ariana Grande", "Dua Lipa", "Billie Eilish", "Harry Styles", "Olivia Rodrigo", "Bruno Mars", "Justin Bieber", "Lady Gaga", "Sabrina Carpenter", "Charlie Puth"],
+  "hip-hop": ["Kendrick Lamar", "Drake", "Travis Scott", "Kanye West", "J. Cole", "Eminem", "Epik High", "ZICO", "BewhY", "Jay Park", "Dynamic Duo", "pH-1"],
+  "rnb-soul": ["The Weeknd", "SZA", "Frank Ocean", "Daniel Caesar", "H.E.R.", "Crush", "DEAN", "Heize", "Giveon", "Steve Lacy", "Jamie", "Colde"],
+  "rock": ["Coldplay", "Imagine Dragons", "Arctic Monkeys", "Queen", "The Beatles", "Radiohead", "Foo Fighters", "Nirvana", "DAY6", "NELL", "The Black Skirts", "Guckkasten"],
+  "alternative": ["HYUKOH", "Se So Neon", "The 1975", "Tame Impala", "Cigarettes After Sex", "Phoebe Bridgers", "Lana Del Rey", "Lorde", "Glass Animals", "Wallows", "Mitski", "JANNABI"],
+  "electronic": ["Daft Punk", "Avicii", "Calvin Harris", "Marshmello", "Martin Garrix", "Zedd", "Kygo", "ODESZA", "Porter Robinson", "Disclosure", "Flume", "Peggy Gou"],
+  "singer-songwriter": ["AKMU", "Paul Kim", "10CM", "Lee Juck", "Kim Kwang Seok", "Sam Kim", "Jukjae", "John Mayer", "Lauv", "Jeremy Zucker", "Sufjan Stevens", "Bon Iver"],
+  "j-pop": ["YOASOBI", "Kenshi Yonezu", "Aimyon", "Official HIGE DANdism", "King Gnu", "Vaundy", "Fujii Kaze", "Mrs. GREEN APPLE", "Ado", "back number", "RADWIMPS", "Hikaru Utada"],
+  "jazz": ["Norah Jones", "Chet Baker", "Bill Evans", "Miles Davis", "John Coltrane", "Ella Fitzgerald", "Laufey", "Robert Glasper", "Gregory Porter", "Diana Krall", "Esperanza Spalding", "Youn Sun Nah"],
+  "classical": ["Seong-Jin Cho", "Yunchan Lim", "Lang Lang", "Yo-Yo Ma", "Hilary Hahn", "Ludovico Einaudi", "Max Richter", "Yiruma", "Joe Hisaishi", "Glenn Gould", "Martha Argerich", "Sumi Jo"],
+  "soundtrack": ["Hans Zimmer", "John Williams", "Ludwig Göransson", "Justin Hurwitz", "Alexandre Desplat", "Ennio Morricone", "Howard Shore", "Ramin Djawadi", "Michael Giacchino", "Jung Jae-il", "Hildur Guðnadóttir", "Thomas Newman"],
+  "country-folk": ["Zach Bryan", "Morgan Wallen", "Kacey Musgraves", "Chris Stapleton", "Luke Combs", "Noah Kahan", "Bob Dylan", "Simon & Garfunkel", "Fleet Foxes", "Mumford & Sons", "The Lumineers", "Hozier"]
+}

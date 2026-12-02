@@ -5,13 +5,11 @@ import java.util.Optional;
 
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
-import org.example.sogone.external.appleMusic.AppleMusicClient;
-import org.example.sogone.external.appleMusic.CatalogTrack;
 import org.example.sogone.music.dto.RatingSummary;
 import org.example.sogone.music.entity.Track;
 import org.example.sogone.music.repository.RatingQueryRepository;
 import org.example.sogone.music.repository.TrackRepository;
-import org.example.sogone.music.service.CatalogUpsertService;
+import org.example.sogone.music.service.CatalogEnsureService;
 import org.example.sogone.rating.dto.RatingRequest;
 import org.example.sogone.rating.dto.RatingResponse;
 import org.example.sogone.rating.repository.RatingRow;
@@ -35,12 +33,11 @@ public class TrackRatingService {
 	private final TrackRatingRepository trackRatingRepository;
 	private final RatingStatsRepository ratingStatsRepository;
 	private final RatingQueryRepository ratingQueryRepository;
-	private final AppleMusicClient appleMusicClient;
-	private final CatalogUpsertService catalogUpsertService;
 	private final TransactionTemplate transactionTemplate;
+	private final CatalogEnsureService catalogEnsureService;
 
 	public RatingResponse rate(Long userId, String appleId, RatingRequest request) {
-		Long trackId = findOrSaveTrack(appleId);
+		Long trackId = catalogEnsureService.ensureTrack(appleId);
 		int score = request.score();
 		String source = request.source() == null ? null : request.source().name();
 
@@ -110,14 +107,4 @@ public class TrackRatingService {
 			.getOrDefault(trackId, RatingSummary.empty());
 	}
 
-	/** DB 곡 id. 없으면 Apple에서 받아 저장 (Apple에 없으면 404, 장애면 503) */
-	private Long findOrSaveTrack(String appleId) {
-		return trackRepository.findWithAlbumByAppleId(appleId)
-			.map(Track::getId)
-			.orElseGet(() -> {
-				CatalogTrack catalog = appleMusicClient.getTrack(appleId)
-					.orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_FOUND));
-				return catalogUpsertService.trackUpsert(catalog);
-			});
-	}
 }

@@ -48,6 +48,7 @@ public enum ErrorCode {
 
 	// 409 Conflict
 	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 존재하는 닉네임입니다."),
+	ALREADY_ONBOARDED(HttpStatus.CONFLICT, "이미 온보딩을 마쳤습니다."),
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 존재하는 이메일입니다."),
 	DATA_CONFLICT(HttpStatus.CONFLICT, "요청이 충돌되었습니다."),
 

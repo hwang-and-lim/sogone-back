@@ -1,9 +1,5 @@
 package org.example.sogone.music.service;
 
-import org.example.sogone.exception.BusinessException;
-import org.example.sogone.exception.ErrorCode;
-import org.example.sogone.external.appleMusic.AppleMusicClient;
-import org.example.sogone.external.appleMusic.CatalogArtistDetail;
 import org.example.sogone.music.entity.Artist;
 import org.example.sogone.music.repository.ArtistFollowRepository;
 import org.example.sogone.music.repository.ArtistRepository;
@@ -25,12 +21,11 @@ public class ArtistFollowService {
 
 	private final ArtistRepository artistRepository;
 	private final ArtistFollowRepository artistFollowRepository;
-	private final AppleMusicClient appleMusicClient;
-	private final CatalogUpsertService catalogUpsertService;
 	private final TransactionTemplate transactionTemplate;
+	private final CatalogEnsureService catalogEnsureService;
 
 	public void follow(Long userId, String appleId) {
-		Long artistId = findOrSaveArtist(appleId);
+		Long artistId = catalogEnsureService.ensureArtist(appleId);
 
 		transactionTemplate.executeWithoutResult(status -> {
 			if (artistFollowRepository.follow(userId, artistId, SOURCE_ARTIST_PAGE)) {
@@ -49,14 +44,4 @@ public class ArtistFollowService {
 			}));
 	}
 
-	/** DB 아티스트 id. 없으면 Apple 상세를 가져와 저장 (Apple에 없으면 404, 장애면 503) */
-	private Long findOrSaveArtist(String appleId) {
-		return artistRepository.findByAppleId(appleId)
-			.map(Artist::getId)
-			.orElseGet(() -> {
-				CatalogArtistDetail detail = appleMusicClient.getArtist(appleId)
-					.orElseThrow(() -> new BusinessException(ErrorCode.ARTIST_NOT_FOUND));
-				return catalogUpsertService.artistUpsert(detail);
-			});
-	}
 }

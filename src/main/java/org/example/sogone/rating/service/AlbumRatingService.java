@@ -4,14 +4,12 @@ import java.util.Optional;
 
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
-import org.example.sogone.external.appleMusic.AppleMusicClient;
-import org.example.sogone.external.appleMusic.CatalogAlbumDetail;
 import org.example.sogone.music.dto.RatingDetail;
 import org.example.sogone.music.dto.RatingSummary;
 import org.example.sogone.music.entity.Album;
 import org.example.sogone.music.repository.AlbumRepository;
 import org.example.sogone.music.repository.RatingQueryRepository;
-import org.example.sogone.music.service.CatalogUpsertService;
+import org.example.sogone.music.service.CatalogEnsureService;
 import org.example.sogone.rating.dto.RatingRequest;
 import org.example.sogone.rating.dto.RatingResponse;
 import org.example.sogone.rating.repository.AlbumRatingRepository;
@@ -34,12 +32,11 @@ public class AlbumRatingService {
 	private final AlbumRatingRepository albumRatingRepository;
 	private final RatingStatsRepository ratingStatsRepository;
 	private final RatingQueryRepository ratingQueryRepository;
-	private final AppleMusicClient appleMusicClient;
-	private final CatalogUpsertService catalogUpsertService;
 	private final TransactionTemplate transactionTemplate;
+	private final CatalogEnsureService catalogEnsureService;
 
 	public RatingResponse rate(Long userId, String appleId, RatingRequest request) {
-		Long albumId = findOrSaveAlbum(appleId);
+		Long albumId = catalogEnsureService.ensureAlbum(appleId);
 		int score = request.score();
 
 		return transactionTemplate.execute(status -> {
@@ -88,14 +85,4 @@ public class AlbumRatingService {
 		ratingStatsRepository.applyUser(userId, delta, true);
 	}
 
-	/** DB 앨범 id. 없으면 Apple 앨범 상세를 받아 저장 (Apple에 없으면 404, 장애면 503) */
-	private Long findOrSaveAlbum(String appleId) {
-		return albumRepository.findByAppleId(appleId)
-			.map(Album::getId)
-			.orElseGet(() -> {
-				CatalogAlbumDetail detail = appleMusicClient.getAlbum(appleId)
-					.orElseThrow(() -> new BusinessException(ErrorCode.ALBUM_NOT_FOUND));
-				return catalogUpsertService.albumUpsert(detail);
-			});
-	}
 }
