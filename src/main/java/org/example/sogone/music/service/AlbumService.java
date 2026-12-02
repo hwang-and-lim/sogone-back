@@ -1,5 +1,7 @@
 package org.example.sogone.music.service;
 
+import java.util.Optional;
+
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.external.appleMusic.AppleMusicClient;
@@ -8,7 +10,9 @@ import org.example.sogone.music.dto.AlbumResponse;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AlbumService {
@@ -21,8 +25,21 @@ public class AlbumService {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 
-		return albumQueryService.findByAppleId(appleId)
-			.orElseGet(() -> fetchAndSave(appleId));
+		Optional<CatalogLookup<AlbumResponse>> stored = albumQueryService.findByAppleId(appleId);
+		if (stored.isPresent() && stored.get().complete()) {
+			return stored.get().response();
+		}
+
+		try {
+			return fetchAndSave(appleId);
+		} catch (BusinessException e) {
+			// Apple 장애·한도 초과·서킷 열림: DB에 일부라도 있으면 그 정보로 응답, 없으면 503 그대로
+			if (e.getErrorCode() == ErrorCode.EXTERNAL_API_UNAVAILABLE && stored.isPresent()) {
+				log.warn("Apple 호출 실패 → DB 정보로 partial 응답 (Album {})", appleId);
+				return stored.get().response().asPartial();
+			}
+			throw e;
+		}
 	}
 
 	private AlbumResponse fetchAndSave(String appleId) {
@@ -32,6 +49,7 @@ public class AlbumService {
 		catalogUpsertService.albumUpsert(catalog);
 
 		return albumQueryService.findByAppleId(catalog.album().appleId())
+			.map(CatalogLookup::response)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ALBUM_NOT_FOUND));
 	}
 }

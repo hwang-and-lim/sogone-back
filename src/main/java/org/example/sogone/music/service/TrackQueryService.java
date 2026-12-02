@@ -23,8 +23,13 @@ public class TrackQueryService {
 	private final TrackArtistRepository trackArtistRepository;
 	private final TrackGenreRepository trackGenreRepository;
 
-	public Optional<TrackResponse> findByAppleId(String appleId) {
-		return trackRepository.findWithAlbumByAppleId(appleId).map(this::toResponse);
+	/**
+	 * DB의 곡 + 완전성. 앨범 상세로만 저장된 곡은 track_artists가 비어 있어 불완전하다
+	 */
+	public Optional<CatalogLookup<TrackResponse>> findByAppleId(String appleId) {
+		return trackRepository.findWithAlbumByAppleId(appleId)
+			.map(this::toResponse)
+			.map(response -> new CatalogLookup<>(response, !response.artists().isEmpty()));
 	}
 
 	private TrackResponse toResponse(Track track) {
