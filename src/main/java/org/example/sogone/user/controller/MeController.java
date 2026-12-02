@@ -5,9 +5,11 @@ import org.example.sogone.user.dto.MeResponse;
 import org.example.sogone.user.dto.PasswordChangeRequest;
 import org.example.sogone.user.dto.ProfileUpdateRequest;
 import org.example.sogone.user.dto.PushSettings;
+import org.example.sogone.user.dto.WithdrawRequest;
 import org.example.sogone.user.service.MeService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -44,6 +46,16 @@ public class MeController {
 		@AuthenticationPrincipal Long userId
 	) {
 		meService.changePassword(userId, request);
+		return ResponseEntity.noContent().build();
+	}
+
+	// 탈퇴: DELETE /api/me { password, reason }
+	@DeleteMapping
+	public ResponseEntity<Void> withdraw(
+		@RequestBody(required = false) WithdrawRequest request,
+		@AuthenticationPrincipal Long userId
+	) {
+		meService.withdraw(userId, request == null ? new WithdrawRequest(null, null) : request);
 		return ResponseEntity.noContent().build();
 	}
 
