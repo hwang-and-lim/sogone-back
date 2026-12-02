@@ -111,6 +111,20 @@ public abstract class IntegrationTestSupport {
 		return new TestUser(id, token, email);
 	}
 
+	/** 관리자 권한 access token (DB 사용자 id와 함께) */
+	protected TestUser newAdmin() throws Exception {
+		TestUser user = newUser();
+		jdbcTemplate.update("UPDATE users SET role = 'ROLE_ADMIN' WHERE id = ?", user.id());
+		org.example.sogone.user.entity.User admin = org.example.sogone.user.entity.User.builder().nickname("admin").build();
+		org.springframework.test.util.ReflectionTestUtils.setField(admin, "id", user.id());
+		org.springframework.test.util.ReflectionTestUtils.setField(admin, "role",
+			org.example.sogone.user.entity.type.Role.ADMIN);
+		return new TestUser(user.id(), jwtTokenProviderForTests.generateAccessToken(admin), user.email());
+	}
+
+	@Autowired
+	private org.example.sogone.security.jwt.JwtTokenProvider jwtTokenProviderForTests;
+
 	/** 응답 body의 data 필드 */
 	protected JsonNode data(ResultActions result) throws Exception {
 		String body = result.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
