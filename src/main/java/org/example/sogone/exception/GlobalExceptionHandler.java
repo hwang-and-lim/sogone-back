@@ -22,8 +22,11 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<ApiResponse<ErrorResponse>> handleException(BusinessException e) {
 		ErrorCode code = e.getErrorCode();
 		log.error("BusinessException : ", e);
+		ErrorResponse body = (e instanceof UserRestrictedException restricted)
+			? ErrorResponse.restricted(restricted.getRestrictedUntil())
+			: ErrorResponse.of(code);
 		return ResponseEntity.status(code.getStatus())
-			.body(ApiResponse.fail(ErrorResponse.of(code), ""));
+			.body(ApiResponse.fail(body, ""));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
