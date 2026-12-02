@@ -118,7 +118,7 @@ class AppleFallbackIntegrationTest extends IntegrationTestSupport {
 		catalogUpsertService.trackUpsert(trackFromSongApi());   // 앨범은 상세 동기화 전 상태
 		given(appleMusicClient.getAlbum(albumId)).willThrow(new AppleMusicUnavailableException());
 
-		AlbumResponse response = albumService.getAlbum(albumId);
+		AlbumResponse response = albumService.getAlbum(albumId, null);
 
 		assertThat(response.partial()).isTrue();
 		assertThat(response.tracks()).hasSize(1);
@@ -128,7 +128,7 @@ class AppleFallbackIntegrationTest extends IntegrationTestSupport {
 	void DB에_없는_앨범은_Apple_장애면_503() {
 		given(appleMusicClient.getAlbum(albumId)).willThrow(new AppleMusicRateLimitException());
 
-		assertThatThrownBy(() -> albumService.getAlbum(albumId))
+		assertThatThrownBy(() -> albumService.getAlbum(albumId, null))
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ErrorCode.EXTERNAL_API_UNAVAILABLE);
 	}

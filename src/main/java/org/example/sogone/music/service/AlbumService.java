@@ -20,18 +20,21 @@ public class AlbumService {
 	private final CatalogUpsertService catalogUpsertService;
 	private final AlbumQueryService albumQueryService;
 
-	public AlbumResponse getAlbum(String appleId) {
+	/**
+	 * @param userId 로그인 사용자 (비로그인이면 null)
+	 */
+	public AlbumResponse getAlbum(String appleId, Long userId) {
 		if (appleId == null || appleId.isBlank()) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 
-		Optional<CatalogLookup<AlbumResponse>> stored = albumQueryService.findByAppleId(appleId);
+		Optional<CatalogLookup<AlbumResponse>> stored = albumQueryService.findByAppleId(appleId, userId);
 		if (stored.isPresent() && stored.get().complete()) {
 			return stored.get().response();
 		}
 
 		try {
-			return fetchAndSave(appleId);
+			return fetchAndSave(appleId, userId);
 		} catch (BusinessException e) {
 			// Apple 장애·한도 초과·서킷 열림: DB에 일부라도 있으면 그 정보로 응답, 없으면 503 그대로
 			if (e.getErrorCode() == ErrorCode.EXTERNAL_API_UNAVAILABLE && stored.isPresent()) {
@@ -42,13 +45,13 @@ public class AlbumService {
 		}
 	}
 
-	private AlbumResponse fetchAndSave(String appleId) {
+	private AlbumResponse fetchAndSave(String appleId, Long userId) {
 		CatalogAlbumDetail catalog = appleMusicClient.getAlbum(appleId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ALBUM_NOT_FOUND));
 
 		catalogUpsertService.albumUpsert(catalog);
 
-		return albumQueryService.findByAppleId(catalog.album().appleId())
+		return albumQueryService.findByAppleId(catalog.album().appleId(), userId)
 			.map(CatalogLookup::response)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ALBUM_NOT_FOUND));
 	}

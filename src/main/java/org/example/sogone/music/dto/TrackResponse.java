@@ -24,7 +24,7 @@ public record TrackResponse(
 	List<ArtistSummary> artists,
 	List<GenreResponse> genres,
 	// 스트리밍 앱 바로가기 (판매 중지 곡이면 null)
-	TrackLinks links,
+	StreamingLinks links,
 	// 별점 통계 (평가가 없으면 average만 null, 나머지는 0)
 	RatingDetail rating,
 	// 내 평가 (평가하지 않았거나 비로그인이면 null)
@@ -57,7 +57,7 @@ public record TrackResponse(
 			AlbumSummary.from(track.getAlbum()),
 			artists.stream().map(ArtistSummary::from).toList(),
 			genres.stream().map(GenreResponse::from).toList(),
-			available ? TrackLinks.of(track.getTitle(), track.getArtistDisplayName(), track.getAppleUrl()) : null,
+			available ? StreamingLinks.of(track.getTitle(), track.getArtistDisplayName(), track.getAppleUrl()) : null,
 			rating,
 			myRating,
 			available,
