@@ -3,6 +3,7 @@ package org.example.sogone.external.appleMusic.dto;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 아티스트 리소스
@@ -18,8 +19,23 @@ public record AppleArtist(
 	String id,
 	String type,
 	Attributes attributes,
-	Relationships relationships
+	Relationships relationships,
+	Views views                    // views=top-songs,full-albums,similar-artists 일 때만 채워짐
 ) {
+	/**
+	 * 아티스트 "뷰" (Apple이 미리 정리해 둔 목록). 형태는 관계(relationships)와 같다: { data: [...], next }
+	 * - top-songs: 인기곡
+	 * - full-albums: 정규 앨범 (한 페이지씩, 다음 페이지는 next)
+	 * - similar-artists: 비슷한 아티스트
+	 */
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Views(
+		@JsonProperty("top-songs") AppleRelationship<AppleTrack> topSongs,
+		@JsonProperty("full-albums") AppleRelationship<AppleAlbum> fullAlbums,
+		@JsonProperty("similar-artists") AppleRelationship<AppleArtist> similarArtists
+	) {
+	}
+
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record Attributes(
 		String name,

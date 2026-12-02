@@ -1,7 +1,9 @@
 package org.example.sogone.external.appleMusic;
 
+import org.example.sogone.external.appleMusic.dto.AppleAlbum;
 import org.example.sogone.external.appleMusic.dto.AppleAlbumResponse;
 import org.example.sogone.external.appleMusic.dto.AppleArtistResponse;
+import org.example.sogone.external.appleMusic.dto.AppleRelationship;
 import org.example.sogone.external.appleMusic.dto.AppleSearchResponse;
 import org.example.sogone.external.appleMusic.dto.AppleTrackResponse;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,7 +47,16 @@ public interface AppleMusicApi {
 	AppleArtistResponse artist(
 		@PathVariable String storefront,
 		@PathVariable String id,
-		@RequestParam(required = false) String include,
+		@RequestParam(required = false) String views,   // top-songs,full-albums,similar-artists
+		@RequestParam("l") String language
+	);
+
+	// 디스코그래피 다음 페이지: GET /v1/catalog/{storefront}/artists/{id}/view/full-albums?offset=25
+	@GetExchange("/artists/{id}/view/full-albums")
+	AppleRelationship<AppleAlbum> artistFullAlbums(
+		@PathVariable String storefront,
+		@PathVariable String id,
+		@RequestParam(required = false) Integer offset,
 		@RequestParam("l") String language
 	);
 }

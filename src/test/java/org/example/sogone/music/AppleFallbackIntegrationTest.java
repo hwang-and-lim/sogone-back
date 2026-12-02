@@ -140,7 +140,7 @@ class AppleFallbackIntegrationTest extends IntegrationTestSupport {
 		catalogUpsertService.trackUpsert(trackFromSongApi());
 		given(appleMusicClient.getArtist(artistId)).willThrow(new AppleMusicRateLimitException());
 
-		ArtistResponse response = artistService.getArtist(artistId);
+		ArtistResponse response = artistService.getArtist(artistId, null);
 
 		assertThat(response.partial()).isTrue();
 		assertThat(response.name()).isEqualTo("장애 테스트 가수");
@@ -152,7 +152,7 @@ class AppleFallbackIntegrationTest extends IntegrationTestSupport {
 		catalogUpsertService.trackUpsert(trackFromSongApi());
 		given(appleMusicClient.getArtist(artistId)).willReturn(java.util.Optional.empty());
 
-		assertThatThrownBy(() -> artistService.getArtist(artistId))
+		assertThatThrownBy(() -> artistService.getArtist(artistId, null))
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ErrorCode.ARTIST_NOT_FOUND);
 	}

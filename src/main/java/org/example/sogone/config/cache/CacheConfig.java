@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.example.sogone.external.appleMusic.AppleMusicProperties;
 import org.example.sogone.external.appleMusic.CatalogAlbumDetail;
+import org.example.sogone.external.appleMusic.CatalogAlbumPage;
 import org.example.sogone.external.appleMusic.CatalogArtistDetail;
 import org.example.sogone.external.appleMusic.CatalogSearchResult;
 import org.example.sogone.external.appleMusic.CatalogTrack;
@@ -61,7 +62,8 @@ public class CacheConfig implements CachingConfigurer {
 			objectMapper.getTypeFactory().constructCollectionType(List.class, CatalogTrack.class),
 			CacheNames.APPLE_TRACK, objectMapper.constructType(CatalogTrack.class),
 			CacheNames.APPLE_ALBUM, objectMapper.constructType(CatalogAlbumDetail.class),
-			CacheNames.APPLE_ARTIST, objectMapper.constructType(CatalogArtistDetail.class)
+			CacheNames.APPLE_ARTIST, objectMapper.constructType(CatalogArtistDetail.class),
+			CacheNames.APPLE_ARTIST_ALBUMS, objectMapper.constructType(CatalogAlbumPage.class)
 		);
 
 		Map<String, RedisCacheConfiguration> configs = new HashMap<>();

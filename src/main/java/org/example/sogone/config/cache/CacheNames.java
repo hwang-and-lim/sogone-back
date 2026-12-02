@@ -15,6 +15,7 @@ public final class CacheNames {
 	public static final String APPLE_TRACK = "apple:track";                 // 곡 상세
 	public static final String APPLE_ALBUM = "apple:album";                 // 앨범 상세
 	public static final String APPLE_ARTIST = "apple:artist";               // 아티스트 상세
+	public static final String APPLE_ARTIST_ALBUMS = "apple:artist-albums"; // 디스코그래피 다음 페이지
 
 	/** 캐시별 TTL (이슈 #21 설계: 검색 1시간, 곡 6시간, 앨범 24시간, 아티스트 12시간) */
 	public static final Map<String, Duration> TTL = Map.of(
@@ -22,7 +23,8 @@ public final class CacheNames {
 		APPLE_SEARCH_TRACKS, Duration.ofHours(1),
 		APPLE_TRACK, Duration.ofHours(6),
 		APPLE_ALBUM, Duration.ofHours(24),
-		APPLE_ARTIST, Duration.ofHours(12)
+		APPLE_ARTIST, Duration.ofHours(12),
+		APPLE_ARTIST_ALBUMS, Duration.ofHours(12)
 	);
 
 	private CacheNames() {

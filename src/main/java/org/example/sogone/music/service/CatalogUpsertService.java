@@ -27,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CatalogUpsertService {
 	private static final String FALLBACK_GENRE_SLUG = "etc";   // V2 시드의 '기타'
+	private static final String SIMILAR_SOURCE_APPLE = "APPLE";
 
 	private final CatalogUpsertRepository catalogUpsertRepository;
 
@@ -98,7 +99,7 @@ public class CatalogUpsertService {
 	/* ======================= 아티스트 단위 저장 (아티스트 상세 조회) ======================= */
 
 	/**
-	 * 아티스트(이미지·장르 포함) + 아티스트의 앨범들 저장.
+	 * 아티스트(이미지·장르 포함) + 정규 앨범 첫 페이지 + 비슷한 아티스트 저장.
 	 * - 앨범의 수록곡은 이 응답에 없으므로 저장하지 않는다 (앨범 상세 조회 때 채워짐)
 	 * - album_artists는 "추가만": 아티스트 응답은 앨범의 전체 아티스트를 모르기 때문
 	 * @return 아티스트 DB id
@@ -126,7 +127,14 @@ public class CatalogUpsertService {
 			catalogUpsertRepository.insertAlbumArtistIfAbsent(albumId, artistId);
 		}
 
-		// ⑤ 완전한 아티스트로 표시 → 이후 아티스트 상세 조회는 DB에서 응답
+		// ⑤ 비슷한 아티스트: 아티스트로 저장한 뒤 similar_artists(source = APPLE)에 연결 (추천에서 재사용)
+		//    이름 없는 항목은 대신 쓸 이름이 없어 건너뛴다
+		List<CatalogArtist> similar = detail.similarArtists() == null ? List.of()
+			: detail.similarArtists().stream().filter(a -> a.name() != null).toList();
+		List<Long> similarIds = upsertArtists(similar, null, genreId);
+		catalogUpsertRepository.upsertSimilarArtists(SIMILAR_SOURCE_APPLE, artistId, similarIds);
+
+		// ⑥ 상세 동기화 완료 표시 (인기곡은 앨범 정보가 없어 저장하지 않고 응답에만 쓴다)
 		catalogUpsertRepository.markArtistDetailSynced(artistId);
 		return artistId;
 	}

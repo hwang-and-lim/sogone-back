@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.sogone.music.dto.ArtistStats;
 import org.example.sogone.music.dto.MyRating;
 import org.example.sogone.music.dto.RatingDetail;
 import org.example.sogone.music.dto.RatingSummary;
@@ -137,6 +138,90 @@ public class RatingQueryRepository {
 			Map.of("userId", userId, "trackIds", trackIds),
 			(RowCallbackHandler)rs -> result.put(rs.getLong("track_id"), rs.getInt("score")));
 		return result;
+	}
+
+	/**
+	 * Apple ID 목록으로 곡 별점을 한 번에 조회 (Apple 목록에 DB 별점을 붙일 때).
+	 * @return Apple ID → 별점. DB에 없는 곡은 Map에 없고(→ 응답 null), 저장됐지만 평가가 없으면 빈 별점
+	 */
+	public Map<String, RatingSummary> findTrackRatingsByAppleIds(Collection<String> appleIds) {
+		if (appleIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<String, RatingSummary> result = new HashMap<>();
+		jdbc.query("""
+				SELECT t.apple_id, COALESCE(s.rating_count, 0) AS rating_count, COALESCE(s.rating_sum, 0) AS rating_sum
+				FROM tracks t
+				LEFT JOIN track_stats s ON s.track_id = t.id
+				WHERE t.apple_id IN (:appleIds)
+				""",
+			Map.of("appleIds", appleIds),
+			(RowCallbackHandler)rs -> result.put(
+				rs.getString("apple_id"),
+				RatingSummary.of(rs.getInt("rating_count"), rs.getLong("rating_sum"))));
+		return result;
+	}
+
+	/** Apple ID 목록으로 내 곡 별점을 한 번에 조회. 비로그인이면 빈 Map */
+	public Map<String, Integer> findMyTrackScoresByAppleIds(Long userId, Collection<String> appleIds) {
+		if (userId == null || appleIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<String, Integer> result = new HashMap<>();
+		jdbc.query("""
+				SELECT t.apple_id, r.score
+				FROM track_ratings r
+				JOIN tracks t ON t.id = r.track_id
+				WHERE r.user_id = :userId AND t.apple_id IN (:appleIds)
+				""",
+			Map.of("userId", userId, "appleIds", appleIds),
+			(RowCallbackHandler)rs -> result.put(rs.getString("apple_id"), rs.getInt("score")));
+		return result;
+	}
+
+	/** Apple ID 목록으로 앨범 별점을 한 번에 조회. DB에 없는 앨범은 Map에 없다 */
+	public Map<String, RatingSummary> findAlbumRatingsByAppleIds(Collection<String> appleIds) {
+		if (appleIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<String, RatingSummary> result = new HashMap<>();
+		jdbc.query("""
+				SELECT a.apple_id, COALESCE(s.rating_count, 0) AS rating_count, COALESCE(s.rating_sum, 0) AS rating_sum
+				FROM albums a
+				LEFT JOIN album_stats s ON s.album_id = a.id
+				WHERE a.apple_id IN (:appleIds)
+				""",
+			Map.of("appleIds", appleIds),
+			(RowCallbackHandler)rs -> result.put(
+				rs.getString("apple_id"),
+				RatingSummary.of(rs.getInt("rating_count"), rs.getLong("rating_sum"))));
+		return result;
+	}
+
+	/** 아티스트 통계 (팔로워 수, 곡 평가 합계). 행이 없으면 0 */
+	public ArtistStats findArtistStats(Long artistId) {
+		return jdbc.query("""
+				SELECT follower_count, rating_count, rating_sum
+				FROM artist_stats
+				WHERE artist_id = :artistId
+				""",
+			Map.of("artistId", artistId),
+			(rs, rowNum) -> new ArtistStats(
+				rs.getInt("follower_count"),
+				RatingSummary.of(rs.getInt("rating_count"), rs.getLong("rating_sum"))))
+			.stream().findFirst()
+			.orElseGet(ArtistStats::empty);
+	}
+
+	/** 내가 이 아티스트를 팔로우 중인지. 비로그인이면 false */
+	public boolean isFollowingArtist(Long userId, Long artistId) {
+		if (userId == null) {
+			return false;
+		}
+		return Boolean.TRUE.equals(jdbc.queryForObject("""
+				SELECT EXISTS (SELECT 1 FROM artist_follows WHERE user_id = :userId AND artist_id = :artistId)
+				""",
+			Map.of("userId", userId, "artistId", artistId), Boolean.class));
 	}
 
 	// PostgreSQL INT[] → Integer[] (NULL이면 null)

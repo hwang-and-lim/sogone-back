@@ -234,6 +234,30 @@ public class CatalogUpsertRepository {
 		jdbc.update("UPDATE artists SET detail_synced_at = now() WHERE id = :artistId", Map.of("artistId", artistId));
 	}
 
+	/**
+	 * 비슷한 아티스트 저장 (similar_artists, 추천에서 다시 쓴다).
+	 * Apple은 점수를 주지 않으므로 순서로 점수를 만든다: 1번째 1.0 → 마지막으로 갈수록 작아짐
+	 * 같은 (source, artist, similar)면 점수·계산 시각만 갱신
+	 */
+	public void upsertSimilarArtists(String source, Long artistId, List<Long> similarArtistIds) {
+		List<Long> others = similarArtistIds.stream().filter(id -> !id.equals(artistId)).distinct().toList();
+		String sql = """
+			INSERT INTO similar_artists (source, artist_id, similar_artist_id, similarity, computed_at)
+			VALUES (:source, :artistId, :similarId, :similarity, now())
+			ON CONFLICT (source, artist_id, similar_artist_id) DO UPDATE SET
+				similarity  = EXCLUDED.similarity,
+				computed_at = EXCLUDED.computed_at
+			""";
+		SqlParameterSource[] batch = IntStream.range(0, others.size())
+			.mapToObj(i -> new MapSqlParameterSource()
+				.addValue("source", source)
+				.addValue("artistId", artistId)
+				.addValue("similarId", others.get(i))
+				.addValue("similarity", (float)(others.size() - i) / others.size()))
+			.toArray(SqlParameterSource[]::new);
+		jdbc.batchUpdate(sql, batch);
+	}
+
 	public void deleteAlbumArtists(Long albumId) {
 		jdbc.update("DELETE FROM album_artists WHERE album_id = :albumId", Map.of("albumId", albumId));
 	}

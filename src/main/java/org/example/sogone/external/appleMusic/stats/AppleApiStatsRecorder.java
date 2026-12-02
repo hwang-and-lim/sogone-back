@@ -35,7 +35,8 @@ public class AppleApiStatsRecorder {
 		CacheNames.APPLE_SEARCH_TRACKS, AppleApiPurpose.SEARCH,
 		CacheNames.APPLE_TRACK, AppleApiPurpose.TRACK,
 		CacheNames.APPLE_ALBUM, AppleApiPurpose.ALBUM,
-		CacheNames.APPLE_ARTIST, AppleApiPurpose.ARTIST
+		CacheNames.APPLE_ARTIST, AppleApiPurpose.ARTIST,
+		CacheNames.APPLE_ARTIST_ALBUMS, AppleApiPurpose.ARTIST
 	);
 
 	private final AppleApiStatsCollector collector;

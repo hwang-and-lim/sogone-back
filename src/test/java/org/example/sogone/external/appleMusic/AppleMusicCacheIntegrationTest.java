@@ -194,7 +194,8 @@ class AppleMusicCacheIntegrationTest extends IntegrationTestSupport {
 		{"data":[{"id":"159260351","type":"artists","attributes":{
 		  "name":"테스트 아티스트","genreNames":["힙합/랩"],
 		  "artwork":{"url":"https://example.com/artist/{w}x{h}bb.jpg"}},
-		 "relationships":{"albums":{"data":[{"id":"1440857781","type":"albums","attributes":{
-		  "name":"테스트 앨범","artistName":"테스트 아티스트","releaseDate":"2025-04","genreNames":["K-Pop"]}}]}}}]}
+		 "views":{"full-albums":{"next":"/v1/catalog/kr/artists/159260351/view/full-albums?offset=25",
+		   "data":[{"id":"1440857781","type":"albums","attributes":{
+		    "name":"테스트 앨범","artistName":"테스트 아티스트","releaseDate":"2025-04","genreNames":["K-Pop"]}}]}}}]}
 		""";
 }
