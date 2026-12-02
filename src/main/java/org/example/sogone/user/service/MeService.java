@@ -1,6 +1,8 @@
 package org.example.sogone.user.service;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.example.sogone.auth.entity.UserAuthProvider;
@@ -13,14 +15,18 @@ import org.example.sogone.user.dto.MeResponse;
 import org.example.sogone.user.dto.PasswordChangeRequest;
 import org.example.sogone.user.dto.ProfileUpdateRequest;
 import org.example.sogone.user.dto.PushSettings;
+import org.example.sogone.user.dto.WithdrawRequest;
 import org.example.sogone.user.repository.MeQueryRepository;
+import org.example.sogone.user.repository.WithdrawRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /** 내 정보·프로필·비밀번호·알림 설정 (API 문서 2-1 ~ 2-5) */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MeService {
@@ -32,6 +38,8 @@ public class MeService {
 	private final UserAuthProviderRepository authProviderRepository;
 	private final UserSessionRepository userSessionRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final WithdrawRepository withdrawRepository;
+	private final AppleAccountUnlinker appleAccountUnlinker;
 
 	@Transactional(readOnly = true)
 	public MeResponse getMe(Long userId) {
@@ -83,6 +91,34 @@ public class MeService {
 
 		local.changePassword(passwordEncoder.encode(request.newPassword()));
 		userSessionRepository.deleteAllByUserId(userId);
+	}
+
+	/**
+	 * 탈퇴 (한 트랜잭션): 상태·닉네임 변경, 세션 삭제, 로그인 수단 이메일·비밀번호 비움.
+	 * 별점·리뷰·글은 남기고 작성자를 "탈퇴한 사용자"로 표시한다
+	 */
+	@Transactional
+	public void withdraw(Long userId, WithdrawRequest request) {
+		List<UserAuthProvider> providers = authProviderRepository.findAllByUserId(userId);
+		Optional<UserAuthProvider> local = providers.stream().filter(p -> p.getProvider() == Provider.LOCAL).findFirst();
+		if (local.isPresent()) {
+			if (request.password() == null || request.password().isBlank()) {
+				throw new BusinessException(ErrorCode.INVALID_INPUT);
+			}
+			if (!passwordEncoder.matches(request.password(), local.get().getPasswordHash())) {
+				throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+			}
+		}
+		boolean hasApple = providers.stream().anyMatch(p -> p.getProvider() == Provider.APPLE);
+
+		withdrawRepository.markDeleted(userId);
+		withdrawRepository.deleteSessions(userId);
+		withdrawRepository.clearAuthProviders(userId);
+		log.info("탈퇴 userId={} reason={}", userId, request.reason());
+
+		if (hasApple) {
+			appleAccountUnlinker.unlink(userId);
+		}
 	}
 
 	@Transactional
