@@ -27,7 +27,8 @@ public class JwtTokenAuthenticationFilter extends OncePerRequestFilter {
 
 	private final static String HEADER_AUTHORIZATION = "Authorization";
 	private final static String TOKEN_PREFIX = "Bearer ";
-	private final static String AUTH_ERROR = "authError";
+	// 토큰 검증 실패 이유(ErrorCode)를 요청 속성에 남겨 JwtAuthenticationEntryPoint·SecurityConfig가 읽는다
+	public static final String AUTH_ERROR = "authError";
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,

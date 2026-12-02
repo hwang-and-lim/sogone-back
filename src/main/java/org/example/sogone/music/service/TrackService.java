@@ -20,18 +20,21 @@ public class TrackService {
 	private final CatalogUpsertService catalogUpsertService;
 	private final TrackQueryService trackQueryService;
 
-	public TrackResponse getTrack(String appleId) {
+	/**
+	 * @param userId 로그인 사용자 (비로그인이면 null)
+	 */
+	public TrackResponse getTrack(String appleId, Long userId) {
 		if (appleId == null || appleId.isBlank()) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 
-		Optional<CatalogLookup<TrackResponse>> stored = trackQueryService.findByAppleId(appleId);
+		Optional<CatalogLookup<TrackResponse>> stored = trackQueryService.findByAppleId(appleId, userId);
 		if (stored.isPresent() && stored.get().complete()) {
 			return stored.get().response();
 		}
 
 		try {
-			return fetchAndSave(appleId);
+			return fetchAndSave(appleId, userId);
 		} catch (BusinessException e) {
 			// Apple 장애·한도 초과·서킷 열림: DB에 일부라도 있으면 그 정보로 응답, 없으면 503 그대로
 			if (e.getErrorCode() == ErrorCode.EXTERNAL_API_UNAVAILABLE && stored.isPresent()) {
@@ -42,13 +45,13 @@ public class TrackService {
 		}
 	}
 
-	private TrackResponse fetchAndSave(String appleId) {
+	private TrackResponse fetchAndSave(String appleId, Long userId) {
 		CatalogTrack catalog = appleMusicClient.getTrack(appleId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_FOUND));
 
 		catalogUpsertService.trackUpsert(catalog);
 
-		return trackQueryService.findByAppleId(catalog.appleId())
+		return trackQueryService.findByAppleId(catalog.appleId(), userId)
 			.map(CatalogLookup::response)
 			.orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_FOUND));
 	}

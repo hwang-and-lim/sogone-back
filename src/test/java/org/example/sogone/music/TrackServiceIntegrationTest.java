@@ -60,7 +60,7 @@ class TrackServiceIntegrationTest extends IntegrationTestSupport {
 	void DB에_없는_곡은_Apple에서_가져와_저장하고_응답한다() {
 		given(appleMusicClient.getTrack(trackId)).willReturn(Optional.of(catalogTrack(List.of("K-Pop", "음악"))));
 
-		TrackResponse response = trackService.getTrack(trackId);
+		TrackResponse response = trackService.getTrack(trackId, null);
 
 		assertThat(response.id()).isNotNull();
 		assertThat(response.appleId()).isEqualTo(trackId);
@@ -83,8 +83,8 @@ class TrackServiceIntegrationTest extends IntegrationTestSupport {
 	void 두_번째_조회는_DB에서_응답하고_Apple을_다시_호출하지_않는다() {
 		given(appleMusicClient.getTrack(trackId)).willReturn(Optional.of(catalogTrack(List.of("K-Pop"))));
 
-		TrackResponse first = trackService.getTrack(trackId);
-		TrackResponse second = trackService.getTrack(trackId);
+		TrackResponse first = trackService.getTrack(trackId, null);
+		TrackResponse second = trackService.getTrack(trackId, null);
 
 		assertThat(second).isEqualTo(first);
 		verify(appleMusicClient, times(1)).getTrack(trackId);
@@ -94,7 +94,7 @@ class TrackServiceIntegrationTest extends IntegrationTestSupport {
 	void 매핑되지_않는_장르만_있으면_기타_장르로_저장된다() {
 		given(appleMusicClient.getTrack(trackId)).willReturn(Optional.of(catalogTrack(List.of("음악", "없는 장르"))));
 
-		TrackResponse response = trackService.getTrack(trackId);
+		TrackResponse response = trackService.getTrack(trackId, null);
 
 		assertThat(response.genres())
 			.extracting(GenreResponse::slug, GenreResponse::primary)
@@ -107,7 +107,7 @@ class TrackServiceIntegrationTest extends IntegrationTestSupport {
 		given(appleMusicClient.getTrack(trackId))
 			.willReturn(Optional.of(catalogTrack(List.of("일렉트로닉", "댄스", "팝"))));
 
-		TrackResponse response = trackService.getTrack(trackId);
+		TrackResponse response = trackService.getTrack(trackId, null);
 
 		assertThat(response.genres())
 			.extracting(GenreResponse::slug, GenreResponse::primary)
@@ -118,7 +118,7 @@ class TrackServiceIntegrationTest extends IntegrationTestSupport {
 	void Apple에도_없는_곡이면_404이고_아무것도_저장하지_않는다() {
 		given(appleMusicClient.getTrack(trackId)).willReturn(Optional.empty());
 
-		assertThatThrownBy(() -> trackService.getTrack(trackId))
+		assertThatThrownBy(() -> trackService.getTrack(trackId, null))
 			.isInstanceOf(BusinessException.class)
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ErrorCode.TRACK_NOT_FOUND);
