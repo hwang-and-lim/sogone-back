@@ -103,6 +103,29 @@ public class AppleMusicClient {
 		return new CatalogAlbumPage(mapAll(response, this::toAlbum), nextOffset(response.next()));
 	}
 
+	/**
+	 * 종류 하나만 검색 (검색 결과 "더보기"용). 결과는 그 종류 목록만 채워진 CatalogSearchResult.
+	 * @param type CatalogSearchType의 Apple 이름 (songs·albums·artists)
+	 */
+	@Cacheable(cacheNames = CacheNames.APPLE_SEARCH_TYPE,
+		key = "#term.strip().toLowerCase() + ':' + #type + ':' + #limit + ':' + (#offset ?: 0)")
+	public CatalogSearchResult searchByType(String term, CatalogSearchType type, int limit, Integer offset) {
+		int safeLimit = Math.min(Math.max(limit, 1), MAX_SEARCH_LIMIT);
+
+		AppleSearchResponse response = call(AppleApiPurpose.SEARCH, () ->
+			api.search(properties.storefront(), term, type.appleName(), safeLimit, offset, properties.language()));
+
+		if (response == null || response.results() == null) {
+			return CatalogSearchResult.empty();
+		}
+		AppleSearchResponse.Results results = response.results();
+		return new CatalogSearchResult(
+			type == CatalogSearchType.ARTISTS ? mapAll(results.artists(), this::toArtist) : List.of(),
+			type == CatalogSearchType.SONGS ? mapAll(results.tracks(), this::toTrack) : List.of(),
+			type == CatalogSearchType.ALBUMS ? mapAll(results.albums(), this::toAlbum) : List.of()
+		);
+	}
+
 	// 키: 정규화한 검색어 + limit + offset (types는 songs로 고정이라 캐시 이름으로 구분)
 	@Cacheable(cacheNames = CacheNames.APPLE_SEARCH_TRACKS,
 		key = "#term.strip().toLowerCase() + ':' + #limit + ':' + (#offset ?: 0)")
