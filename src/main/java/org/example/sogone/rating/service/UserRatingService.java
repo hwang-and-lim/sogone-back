@@ -25,15 +25,21 @@ public class UserRatingService {
 	 */
 	public UserRatingsPage getRatings(RatingTarget target, Long ownerId, Long viewerId, Integer score,
 		UserRatingSort sort, int page, int size) {
+		return getRatings(target, ownerId, viewerId, score, sort, page, size, false);
+	}
+
+	/** @param reviewOnly true면 보는 사람에게 리뷰 글이 보이는 평가만 (남의 목록의 "리뷰만" 필터) */
+	public UserRatingsPage getRatings(RatingTarget target, Long ownerId, Long viewerId, Integer score,
+		UserRatingSort sort, int page, int size, boolean reviewOnly) {
 		if (page < 0 || (score != null && (score < 1 || score > 10))) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		int safeSize = Math.min(Math.max(size, 1), PageResponse.MAX_SIZE);
 		boolean owner = ownerId.equals(viewerId);
 
-		var content = userRatingQueryRepository.findRatings(target, ownerId, viewerId, owner, score, sort, safeSize,
+		var content = userRatingQueryRepository.findRatings(target, ownerId, viewerId, owner, score, reviewOnly, sort, safeSize,
 			(long)page * safeSize);
-		long total = userRatingQueryRepository.count(target, ownerId, score);
+		long total = userRatingQueryRepository.count(target, ownerId, score, owner, reviewOnly);
 		PageResponse<?> paging = PageResponse.of(content, page, safeSize, total);
 
 		return new UserRatingsPage(content, page, safeSize, total, paging.hasNext(),
