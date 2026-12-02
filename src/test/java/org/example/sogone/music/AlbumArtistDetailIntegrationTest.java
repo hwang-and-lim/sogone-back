@@ -71,7 +71,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 	void 앨범_상세는_Apple에서_가져와_수록곡과_앨범_아티스트를_저장하고_응답한다() {
 		given(appleMusicClient.getAlbum(albumId)).willReturn(Optional.of(albumDetail()));
 
-		AlbumResponse response = albumService.getAlbum(albumId);
+		AlbumResponse response = albumService.getAlbum(albumId, null);
 
 		assertThat(response.appleId()).isEqualTo(albumId);
 		assertThat(response.artists()).extracting(ArtistSummary::name).containsExactly("메인 가수");
@@ -83,8 +83,8 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 	void 앨범_상세를_두_번_조회하면_두_번째는_DB에서_응답한다() {
 		given(appleMusicClient.getAlbum(albumId)).willReturn(Optional.of(albumDetail()));
 
-		AlbumResponse first = albumService.getAlbum(albumId);
-		AlbumResponse second = albumService.getAlbum(albumId);
+		AlbumResponse first = albumService.getAlbum(albumId, null);
+		AlbumResponse second = albumService.getAlbum(albumId, null);
 
 		assertThat(second).isEqualTo(first);
 		verify(appleMusicClient, times(1)).getAlbum(albumId);
@@ -97,7 +97,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 		trackService.getTrack(track2Id, null);
 
 		given(appleMusicClient.getAlbum(albumId)).willReturn(Optional.of(albumDetail()));
-		AlbumResponse response = albumService.getAlbum(albumId);
+		AlbumResponse response = albumService.getAlbum(albumId, null);
 
 		verify(appleMusicClient, times(1)).getAlbum(albumId);
 		assertThat(response.tracks()).hasSize(2);
@@ -108,7 +108,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 	@Test
 	void 앨범_상세로만_저장된_수록곡은_곡_상세_조회_때_Apple에서_아티스트를_보충한다() {
 		given(appleMusicClient.getAlbum(albumId)).willReturn(Optional.of(albumDetail()));
-		albumService.getAlbum(albumId);
+		albumService.getAlbum(albumId, null);
 
 		given(appleMusicClient.getTrack(track2Id)).willReturn(Optional.of(trackWithFeat()));
 		TrackResponse track = trackService.getTrack(track2Id, null);
@@ -149,7 +149,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 	void 아티스트_상세는_기존_앨범_아티스트_뒤에_추가되고_기존_연결은_유지된다() {
 		// 앨범 상세로 메인 가수가 position 0으로 연결된 상태
 		given(appleMusicClient.getAlbum(albumId)).willReturn(Optional.of(albumDetail()));
-		albumService.getAlbum(albumId);
+		albumService.getAlbum(albumId, null);
 
 		// 피처링 가수의 상세 조회 → 같은 앨범이 앨범 목록에 포함
 		given(appleMusicClient.getArtist(featArtistId)).willReturn(Optional.of(featArtistDetail()));
@@ -169,7 +169,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 		given(appleMusicClient.getAlbum(anyString())).willReturn(Optional.empty());
 		given(appleMusicClient.getArtist(anyString())).willReturn(Optional.empty());
 
-		assertThatThrownBy(() -> albumService.getAlbum(albumId))
+		assertThatThrownBy(() -> albumService.getAlbum(albumId, null))
 			.hasFieldOrPropertyWithValue("errorCode", org.example.sogone.exception.ErrorCode.ALBUM_NOT_FOUND);
 		assertThatThrownBy(() -> artistService.getArtist(mainArtistId))
 			.hasFieldOrPropertyWithValue("errorCode", org.example.sogone.exception.ErrorCode.ARTIST_NOT_FOUND);
