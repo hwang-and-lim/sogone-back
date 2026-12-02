@@ -21,7 +21,9 @@ public record AlbumResponse(
 	String artworkBgColor,
 	String appleMusicUrl,
 	List<ArtistSummary> artists,
-	List<AlbumTrackItem> tracks
+	List<AlbumTrackItem> tracks,
+	// true: Apple 장애·한도 초과로 DB에 있는 정보만으로 응답함 (일부 정보가 비어 있을 수 있음)
+	boolean partial
 ) {
 	public static AlbumResponse from(Album album, List<AlbumArtist> artists, List<Track> tracks) {
 		return new AlbumResponse(
@@ -38,7 +40,14 @@ public record AlbumResponse(
 			album.getArtworkBgColor(),
 			album.getAppleUrl(),
 			artists.stream().map(aa -> ArtistSummary.from(aa.getArtist())).toList(),
-			tracks.stream().map(AlbumTrackItem::from).toList()
+			tracks.stream().map(AlbumTrackItem::from).toList(),
+			false
 		);
+	}
+
+	/** DB 정보만으로 응답할 때 표시 */
+	public AlbumResponse asPartial() {
+		return new AlbumResponse(id, appleId, title, artistDisplayName, releaseDate, recordLabel, copyright,
+			trackCount, single, artworkUrl, artworkBgColor, appleMusicUrl, artists, tracks, true);
 	}
 }

@@ -24,13 +24,12 @@ public class AlbumQueryService {
 	private final TrackRepository trackRepository;
 
 	/**
-	 * 앨범 상세로 동기화된(detail_synced_at이 있는) 앨범만 응답한다.
-	 * 곡 상세 조회로 함께 저장된 앨범은 수록곡이 그 곡 하나뿐이라 empty → AlbumService가 Apple에서 보충
+	 * DB의 앨범 + 완전성. 앨범 상세로 동기화된(detail_synced_at이 있는) 앨범만 완전하다.
+	 * 곡 상세 조회로 함께 저장된 앨범은 수록곡이 그 곡 하나뿐 → AlbumService가 Apple에서 보충
 	 */
-	public Optional<AlbumResponse> findByAppleId(String appleId) {
+	public Optional<CatalogLookup<AlbumResponse>> findByAppleId(String appleId) {
 		return albumRepository.findByAppleId(appleId)
-			.filter(album -> album.getDetailSyncedAt() != null)
-			.map(this::toResponse);
+			.map(album -> new CatalogLookup<>(toResponse(album), album.getDetailSyncedAt() != null));
 	}
 
 	private AlbumResponse toResponse(Album album) {

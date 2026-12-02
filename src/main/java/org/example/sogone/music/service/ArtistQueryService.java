@@ -24,13 +24,12 @@ public class ArtistQueryService {
 	private final TrackArtistRepository trackArtistRepository;
 
 	/**
-	 * 아티스트 상세로 동기화된(detail_synced_at이 있는) 아티스트만 응답한다.
-	 * 곡·앨범 저장으로만 생긴 아티스트는 이미지가 없고 앨범도 일부뿐이라 empty → ArtistService가 Apple에서 보충
+	 * DB의 아티스트 + 완전성. 아티스트 상세로 동기화된(detail_synced_at이 있는) 아티스트만 완전하다.
+	 * 곡·앨범 저장으로만 생긴 아티스트는 이미지가 없고 앨범도 일부뿐 → ArtistService가 Apple에서 보충
 	 */
-	public Optional<ArtistResponse> findByAppleId(String appleId) {
+	public Optional<CatalogLookup<ArtistResponse>> findByAppleId(String appleId) {
 		return artistRepository.findWithGenreByAppleId(appleId)
-			.filter(artist -> artist.getDetailSyncedAt() != null)
-			.map(this::toResponse);
+			.map(artist -> new CatalogLookup<>(toResponse(artist), artist.getDetailSyncedAt() != null));
 	}
 
 	private ArtistResponse toResponse(Artist artist) {

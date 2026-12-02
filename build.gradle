@@ -69,6 +69,10 @@ dependencies {
 
     // Redis
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+    // Resilience4j (서킷 브레이커, 재시도) - 코어 모듈을 직접 구성
+    implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.4.0'
+    implementation 'io.github.resilience4j:resilience4j-retry:2.4.0'
 }
 
 tasks.named('test') {

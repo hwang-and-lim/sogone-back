@@ -19,11 +19,11 @@ import org.example.sogone.external.appleMusic.dto.AppleRelationship;
 import org.example.sogone.external.appleMusic.dto.AppleSearchResponse;
 import org.example.sogone.external.appleMusic.dto.AppleTrack;
 import org.example.sogone.external.appleMusic.dto.AppleTrackResponse;
+import org.example.sogone.external.appleMusic.resilience.AppleMusicGuard;
+import org.example.sogone.external.appleMusic.stats.AppleApiPurpose;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClientException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
  * Apple Music API를 실제로 호출
  *  1) 스토어프런트·언어 같은 공통 파라미터를 채워서 AppleMusicApi 호출
  *  2) Apple 에러를 로컬 방식으로 변환 (404 → 빈 결과, 401 → 토큰 재생성 후 1회 재시도, 429·5xx·타임아웃 → 503)
+ *     429·5xx 재시도, 서킷 브레이커, 호출 통계는 AppleMusicGuard가 담당
  *  3) Apple DTO를 로컬 모델(CatalogTrack)로 변환해서, Apple 응답 구조가 이 패키지 밖으로 나가지 않게 함
  *  4) 조회 결과(로컬 모델)를 Redis에 캐시 (CacheNames의 TTL). 404(빈 결과)는 캐시하지 않음
  *     검색어 키는 앞뒤 공백 제거 + 소문자로 정규화해 " 아이유"와 "아이유"가 같은 캐시를 쓰게 한다
@@ -52,11 +53,12 @@ public class AppleMusicClient {
 	private final AppleMusicApi api;
 	private final AppleMusicTokenProvider tokenProvider;
 	private final AppleMusicProperties properties;
+	private final AppleMusicGuard guard;
 
 	// Optional은 Spring Cache가 풀어서 저장한다. #result는 안의 값 → empty(404)면 null이라 캐시하지 않음
 	@Cacheable(cacheNames = CacheNames.APPLE_TRACK, key = "#appleId", unless = "#result == null")
 	public Optional<CatalogTrack> getTrack(String appleId) {
-		AppleTrackResponse response = call(() ->
+		AppleTrackResponse response = call(AppleApiPurpose.TRACK, () ->
 			api.track(properties.storefront(), appleId, SONG_INCLUDE, properties.language()));
 
 		return Optional.ofNullable(response)
@@ -66,7 +68,7 @@ public class AppleMusicClient {
 
 	@Cacheable(cacheNames = CacheNames.APPLE_ALBUM, key = "#appleId", unless = "#result == null")
 	public Optional<CatalogAlbumDetail> getAlbum(String appleId) {
-		AppleAlbumResponse response = call(() ->
+		AppleAlbumResponse response = call(AppleApiPurpose.ALBUM, () ->
 			api.album(properties.storefront(), appleId, ALBUM_INCLUDE, properties.language()));
 
 		return Optional.ofNullable(response)
@@ -76,7 +78,7 @@ public class AppleMusicClient {
 
 	@Cacheable(cacheNames = CacheNames.APPLE_ARTIST, key = "#appleId", unless = "#result == null")
 	public Optional<CatalogArtistDetail> getArtist(String appleId) {
-		AppleArtistResponse response = call(() ->
+		AppleArtistResponse response = call(AppleApiPurpose.ARTIST, () ->
 			api.artist(properties.storefront(), appleId, ARTIST_INCLUDE, properties.language()));
 
 		return Optional.ofNullable(response)
@@ -90,7 +92,7 @@ public class AppleMusicClient {
 	public List<CatalogTrack> searchTracks(String term, int limit, Integer offset) {
 		int safeLimit = Math.min(Math.max(limit, 1), MAX_SEARCH_LIMIT);
 
-		AppleSearchResponse response = call(() ->
+		AppleSearchResponse response = call(AppleApiPurpose.SEARCH, () ->
 			api.search(properties.storefront(), term, SEARCH_TYPE_SONGS, safeLimit, offset, properties.language()));
 
 		return mapAll(response == null ? null : response.tracksOrNull(), this::toTrack);
@@ -99,7 +101,7 @@ public class AppleMusicClient {
 	// 키: 정규화한 검색어 (types·limit은 고정값이라 캐시 이름으로 구분)
 	@Cacheable(cacheNames = CacheNames.APPLE_SEARCH, key = "#term.strip().toLowerCase()")
 	public CatalogSearchResult search(String term) {
-		AppleSearchResponse response = call(() -> api.search(
+		AppleSearchResponse response = call(AppleApiPurpose.SEARCH, () -> api.search(
 			properties.storefront(), term, SEARCH_TYPE_ALL, UNIFIED_SEARCH_LIMIT, null, properties.language()));
 
 		AppleSearchResponse.Results results = (response == null)
@@ -116,39 +118,23 @@ public class AppleMusicClient {
 		);
 	}
 
-	private <T> T call(Supplier<T> request) {
+	/**
+	 * Apple 호출 공통 경로.
+	 * 재시도·서킷 브레이커·통계·예외 변환은 AppleMusicGuard가 담당하고, 여기서는 401(토큰 만료)만 처리한다:
+	 * 토큰을 다시 만들어 한 번 더 호출하고, 그래도 401이면 503
+	 */
+	private <T> T call(AppleApiPurpose purpose, Supplier<T> request) {
 		try {
-			return execute(request);
+			return guard.execute(purpose, request);
 		} catch (HttpClientErrorException.Unauthorized e) {
 			log.warn("Apple Music 401 응답, 토큰 재발급하여 재시도");
 			tokenProvider.invalidate();
 			try {
-				return execute(request);
+				return guard.execute(purpose, request);
 			} catch (HttpClientErrorException.Unauthorized retryFail) {
 				log.error("Apple Music 재발급 인증 실패");
 				throw new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE);
 			}
-		}
-	}
-
-	private <T> T execute(Supplier<T> request) {
-		try {
-			return request.get();
-		} catch (HttpClientErrorException.Unauthorized e) {
-			throw e;
-		} catch (HttpClientErrorException.NotFound e) {
-			return null;
-		} catch (HttpClientErrorException e) {
-			if (e.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
-				log.warn("Apple Music 429 응답");
-				throw new AppleMusicRateLimitException();
-			}
-
-			log.error("Apple Music 요청 오류 {} : {}", e.getStatusCode(), e.getResponseBodyAsString());
-			throw new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE);
-		} catch (RestClientException e) {
-			log.error("Apple Music 호출 실패 : {}", e.getMessage());
-			throw new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE);
 		}
 	}
 

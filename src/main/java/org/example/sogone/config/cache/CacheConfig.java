@@ -70,7 +70,8 @@ public class CacheConfig implements CachingConfigurer {
 			.serializeValuesWith(SerializationPair.fromSerializer(
 				new JacksonJsonRedisSerializer<>(objectMapper, valueTypes.get(name))))));
 
-		RedisCacheWriter cacheWriter = RedisCacheWriter.create(connectionFactory, writer -> writer.immediateWrites());
+		RedisCacheWriter cacheWriter = RedisCacheWriter.create(connectionFactory,
+			writer -> writer.immediateWrites().collectStatistics());   // 적중 수 → 호출 통계(cache_hit_count)
 
 		return RedisCacheManager.builder(cacheWriter)
 			.cacheDefaults(base)

@@ -14,6 +14,8 @@ import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.external.appleMusic.dto.AppleSearchResponse;
 import org.example.sogone.external.appleMusic.dto.AppleTrack;
 import org.example.sogone.external.appleMusic.dto.AppleTrackResponse;
+import org.example.sogone.external.appleMusic.resilience.AppleMusicGuard;
+import org.example.sogone.external.appleMusic.stats.AppleApiStatsCollector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,7 +42,8 @@ class AppleMusicClientTest {
 	void setUp() {
 		api = mock(AppleMusicApi.class);
 		tokenProvider = mock(AppleMusicTokenProvider.class);
-		client = new AppleMusicClient(api, tokenProvider, properties("unused"));
+		client = new AppleMusicClient(api, tokenProvider, properties("unused"),
+			new AppleMusicGuard(fastResilience(), new AppleApiStatsCollector()));
 	}
 
 	@Test

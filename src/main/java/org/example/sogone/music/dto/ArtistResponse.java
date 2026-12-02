@@ -15,7 +15,9 @@ public record ArtistResponse(
 	String appleMusicUrl,
 	PrimaryGenre primaryGenre, // 아티스트 대표 장르 (artists.primary_genre_id)
 	List<AlbumSummary> albums,
-	List<ArtistTrackItem> tracks
+	List<ArtistTrackItem> tracks,
+	// true: Apple 장애·한도 초과로 DB에 있는 정보만으로 응답함 (일부 정보가 비어 있을 수 있음)
+	boolean partial
 ) {
 	public static ArtistResponse from(Artist artist, List<Album> albums, List<TrackArtist> tracks) {
 		return new ArtistResponse(
@@ -26,8 +28,14 @@ public record ArtistResponse(
 			artist.getAppleUrl(),
 			PrimaryGenre.from(artist.getGenre()),
 			albums.stream().map(AlbumSummary::from).toList(),
-			tracks.stream().map(ta -> ArtistTrackItem.from(ta.getTrack())).toList()
+			tracks.stream().map(ta -> ArtistTrackItem.from(ta.getTrack())).toList(),
+			false
 		);
+	}
+
+	/** DB 정보만으로 응답할 때 표시 */
+	public ArtistResponse asPartial() {
+		return new ArtistResponse(id, appleId, name, artworkUrl, appleMusicUrl, primaryGenre, albums, tracks, true);
 	}
 
 	public record PrimaryGenre(Long id, String name, String slug) {

@@ -9,6 +9,8 @@ import java.security.spec.ECGenParameterSpec;
 import java.time.Duration;
 import java.util.Base64;
 
+import org.example.sogone.external.appleMusic.resilience.AppleMusicResilienceProperties;
+
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -61,6 +63,20 @@ final class AppleMusicTestFixtures {
 			Duration.ofSeconds(3),
 			Duration.ofSeconds(3)
 		);
+	}
+
+	/**
+	 * 단위 테스트용 재시도·서킷 설정: 재시도 대기를 1ms로 줄이고, 서킷은 사실상 열리지 않게 크게 잡는다
+	 * (서킷 동작은 AppleMusicGuardTest에서 따로 검증)
+	 */
+	static AppleMusicResilienceProperties fastResilience() {
+		return resilience(3, 100, 100, Duration.ofSeconds(30));
+	}
+
+	static AppleMusicResilienceProperties resilience(int maxAttempts, int windowSize, int minimumCalls, Duration openWait) {
+		return new AppleMusicResilienceProperties(
+			new AppleMusicResilienceProperties.Retry(maxAttempts, Duration.ofMillis(1), 2.0),
+			new AppleMusicResilienceProperties.CircuitBreaker(windowSize, minimumCalls, 50f, openWait, 1));
 	}
 
 	static <T> T readJson(String fileName, Class<T> type) {
