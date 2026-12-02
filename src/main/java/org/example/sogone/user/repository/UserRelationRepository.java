@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.example.sogone.music.dto.RatingDetail;
+import org.example.sogone.user.dto.BlockedUserItem;
 import org.example.sogone.user.dto.FollowUserItem;
 import org.example.sogone.user.dto.UserProfileResponse;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -127,6 +128,38 @@ public class UserRelationRepository {
 		return "FROM user_follows f JOIN users u ON " + join
 			+ " AND u.status <> 'DELETED' AND u.deleted_at IS NULL "
 			+ BlockedUsers.excludeFor("u.id") + " ";
+	}
+
+	/** @return 새로 차단했으면 true */
+	public boolean block(Long blockerId, Long blockedId) {
+		return jdbc.update("""
+				INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (:a, :b)
+				ON CONFLICT (blocker_id, blocked_id) DO NOTHING
+				""", Map.of("a", blockerId, "b", blockedId)) == 1;
+	}
+
+	public void unblock(Long blockerId, Long blockedId) {
+		jdbc.update("DELETE FROM user_blocks WHERE blocker_id = :a AND blocked_id = :b", Map.of("a", blockerId, "b", blockedId));
+	}
+
+	/** 내 차단 목록 (최근에 차단한 순). 탈퇴한 사용자도 차단 기록은 남아 있으니 함께 보여 준다 */
+	public List<BlockedUserItem> findBlockedUsers(Long blockerId, int limit, long offset) {
+		return jdbc.query("""
+				SELECT u.id, u.nickname, u.profile_image_url, b.created_at
+				FROM user_blocks b JOIN users u ON u.id = b.blocked_id
+				WHERE b.blocker_id = :blockerId
+				ORDER BY b.created_at DESC, u.id DESC
+				LIMIT :limit OFFSET :offset
+				""",
+			Map.of("blockerId", blockerId, "limit", limit, "offset", offset),
+			(rs, n) -> new BlockedUserItem(rs.getLong("id"), rs.getString("nickname"), rs.getString("profile_image_url"),
+				rs.getTimestamp("created_at").toInstant()));
+	}
+
+	public long countBlockedUsers(Long blockerId) {
+		Long count = jdbc.queryForObject("SELECT count(*) FROM user_blocks WHERE blocker_id = :blockerId",
+			Map.of("blockerId", blockerId), Long.class);
+		return count == null ? 0 : count;
 	}
 
 	/** 두 사람의 팔로워·팔로잉 수 증감 (user_stats 행이 없으면 만든다) */
