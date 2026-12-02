@@ -33,6 +33,7 @@ public class AppleApiStatsRecorder {
 	private static final Map<String, AppleApiPurpose> CACHE_PURPOSES = Map.of(
 		CacheNames.APPLE_SEARCH, AppleApiPurpose.SEARCH,
 		CacheNames.APPLE_SEARCH_TRACKS, AppleApiPurpose.SEARCH,
+		CacheNames.APPLE_SEARCH_TYPE, AppleApiPurpose.SEARCH,
 		CacheNames.APPLE_TRACK, AppleApiPurpose.TRACK,
 		CacheNames.APPLE_ALBUM, AppleApiPurpose.ALBUM,
 		CacheNames.APPLE_ARTIST, AppleApiPurpose.ARTIST,

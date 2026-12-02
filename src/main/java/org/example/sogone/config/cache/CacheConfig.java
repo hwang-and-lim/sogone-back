@@ -58,6 +58,7 @@ public class CacheConfig implements CachingConfigurer {
 		// 캐시 이름 → 저장되는 값의 타입 (Optional은 Spring Cache가 풀어서 안의 값만 저장한다)
 		Map<String, JavaType> valueTypes = Map.of(
 			CacheNames.APPLE_SEARCH, objectMapper.constructType(CatalogSearchResult.class),
+			CacheNames.APPLE_SEARCH_TYPE, objectMapper.constructType(CatalogSearchResult.class),
 			CacheNames.APPLE_SEARCH_TRACKS,
 			objectMapper.getTypeFactory().constructCollectionType(List.class, CatalogTrack.class),
 			CacheNames.APPLE_TRACK, objectMapper.constructType(CatalogTrack.class),
