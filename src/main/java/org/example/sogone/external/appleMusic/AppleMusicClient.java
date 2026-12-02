@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import org.example.sogone.config.cache.CacheNames;
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.external.appleMusic.dto.AppleAlbum;
@@ -18,6 +19,7 @@ import org.example.sogone.external.appleMusic.dto.AppleRelationship;
 import org.example.sogone.external.appleMusic.dto.AppleSearchResponse;
 import org.example.sogone.external.appleMusic.dto.AppleTrack;
 import org.example.sogone.external.appleMusic.dto.AppleTrackResponse;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -31,6 +33,8 @@ import lombok.extern.slf4j.Slf4j;
  *  1) 스토어프런트·언어 같은 공통 파라미터를 채워서 AppleMusicApi 호출
  *  2) Apple 에러를 로컬 방식으로 변환 (404 → 빈 결과, 401 → 토큰 재생성 후 1회 재시도, 429·5xx·타임아웃 → 503)
  *  3) Apple DTO를 로컬 모델(CatalogTrack)로 변환해서, Apple 응답 구조가 이 패키지 밖으로 나가지 않게 함
+ *  4) 조회 결과(로컬 모델)를 Redis에 캐시 (CacheNames의 TTL). 404(빈 결과)는 캐시하지 않음
+ *     검색어 키는 앞뒤 공백 제거 + 소문자로 정규화해 " 아이유"와 "아이유"가 같은 캐시를 쓰게 한다
  */
 @Slf4j
 @Component
@@ -49,6 +53,8 @@ public class AppleMusicClient {
 	private final AppleMusicTokenProvider tokenProvider;
 	private final AppleMusicProperties properties;
 
+	// Optional은 Spring Cache가 풀어서 저장한다. #result는 안의 값 → empty(404)면 null이라 캐시하지 않음
+	@Cacheable(cacheNames = CacheNames.APPLE_TRACK, key = "#appleId", unless = "#result == null")
 	public Optional<CatalogTrack> getTrack(String appleId) {
 		AppleTrackResponse response = call(() ->
 			api.track(properties.storefront(), appleId, SONG_INCLUDE, properties.language()));
@@ -58,6 +64,7 @@ public class AppleMusicClient {
 			.map(this::toTrack);
 	}
 
+	@Cacheable(cacheNames = CacheNames.APPLE_ALBUM, key = "#appleId", unless = "#result == null")
 	public Optional<CatalogAlbumDetail> getAlbum(String appleId) {
 		AppleAlbumResponse response = call(() ->
 			api.album(properties.storefront(), appleId, ALBUM_INCLUDE, properties.language()));
@@ -67,6 +74,7 @@ public class AppleMusicClient {
 			.map(this::toAlbumDetail);
 	}
 
+	@Cacheable(cacheNames = CacheNames.APPLE_ARTIST, key = "#appleId", unless = "#result == null")
 	public Optional<CatalogArtistDetail> getArtist(String appleId) {
 		AppleArtistResponse response = call(() ->
 			api.artist(properties.storefront(), appleId, ARTIST_INCLUDE, properties.language()));
@@ -76,6 +84,9 @@ public class AppleMusicClient {
 			.map(this::toArtistDetail);
 	}
 
+	// 키: 정규화한 검색어 + limit + offset (types는 songs로 고정이라 캐시 이름으로 구분)
+	@Cacheable(cacheNames = CacheNames.APPLE_SEARCH_TRACKS,
+		key = "#term.strip().toLowerCase() + ':' + #limit + ':' + (#offset ?: 0)")
 	public List<CatalogTrack> searchTracks(String term, int limit, Integer offset) {
 		int safeLimit = Math.min(Math.max(limit, 1), MAX_SEARCH_LIMIT);
 
@@ -85,6 +96,8 @@ public class AppleMusicClient {
 		return mapAll(response == null ? null : response.tracksOrNull(), this::toTrack);
 	}
 
+	// 키: 정규화한 검색어 (types·limit은 고정값이라 캐시 이름으로 구분)
+	@Cacheable(cacheNames = CacheNames.APPLE_SEARCH, key = "#term.strip().toLowerCase()")
 	public CatalogSearchResult search(String term) {
 		AppleSearchResponse response = call(() -> api.search(
 			properties.storefront(), term, SEARCH_TYPE_ALL, UNIFIED_SEARCH_LIMIT, null, properties.language()));
