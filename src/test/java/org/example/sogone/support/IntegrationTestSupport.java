@@ -94,6 +94,23 @@ public abstract class IntegrationTestSupport {
 			""".formatted(email, password, platform));
 	}
 
+	/** 테스트용 가입 사용자 (DB id + access token) */
+	protected record TestUser(Long id, String token, String email) {
+		/** Authorization 헤더 값 */
+		public String bearer() {
+			return "Bearer " + token;
+		}
+	}
+
+	/** 이메일 가입 후 id·토큰을 돌려준다 */
+	protected TestUser newUser() throws Exception {
+		String email = uniqueEmail();
+		String token = data(signup(email, "IOS")).path("accessToken").asString();
+		Long id = jdbcTemplate.queryForObject(
+			"SELECT user_id FROM user_auth_providers WHERE email = ?", Long.class, email);
+		return new TestUser(id, token, email);
+	}
+
 	/** 응답 body의 data 필드 */
 	protected JsonNode data(ResultActions result) throws Exception {
 		String body = result.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
