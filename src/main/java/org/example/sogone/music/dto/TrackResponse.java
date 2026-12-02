@@ -23,10 +23,24 @@ public record TrackResponse(
 	AlbumSummary album,
 	List<ArtistSummary> artists,
 	List<GenreResponse> genres,
+	// 스트리밍 앱 바로가기 (판매 중지 곡이면 null)
+	TrackLinks links,
+	// 별점 통계 (평가가 없으면 average만 null, 나머지는 0)
+	RatingDetail rating,
+	// 내 평가 (평가하지 않았거나 비로그인이면 null)
+	MyRating myRating,
+	// Apple에서 내려간 곡이면 false. 평가 기록은 보여 주고 미리듣기·링크는 null
+	boolean available,
 	// true: Apple 장애·한도 초과로 DB에 있는 정보만으로 응답함 (일부 정보가 비어 있을 수 있음)
 	boolean partial
 ) {
-	public static TrackResponse from(Track track, List<TrackArtist> artists, List<TrackGenre> genres) {
+	/**
+	 * @param rating   별점 통계 (track_stats)
+	 * @param myRating 내 평가 (없으면 null)
+	 */
+	public static TrackResponse from(Track track, List<TrackArtist> artists, List<TrackGenre> genres,
+		RatingDetail rating, MyRating myRating) {
+		boolean available = track.isAvailable();
 		return new TrackResponse(
 			track.getId(),
 			track.getAppleId(),
@@ -38,11 +52,15 @@ public record TrackResponse(
 			track.getReleaseDate(),
 			track.getComposer(),
 			track.getContentRating(),
-			track.getPreviewUrl(),
+			available ? track.getPreviewUrl() : null,
 			track.getAppleUrl(),
 			AlbumSummary.from(track.getAlbum()),
 			artists.stream().map(ArtistSummary::from).toList(),
 			genres.stream().map(GenreResponse::from).toList(),
+			available ? TrackLinks.of(track.getTitle(), track.getArtistDisplayName(), track.getAppleUrl()) : null,
+			rating,
+			myRating,
+			available,
 			false
 		);
 	}
@@ -50,6 +68,7 @@ public record TrackResponse(
 	/** DB 정보만으로 응답할 때 표시 */
 	public TrackResponse asPartial() {
 		return new TrackResponse(id, appleId, title, artistDisplayName, durationMs, discNumber, trackNumber,
-			releaseDate, composer, contentRating, previewUrl, appleMusicUrl, album, artists, genres, true);
+			releaseDate, composer, contentRating, previewUrl, appleMusicUrl, album, artists, genres, links, rating, myRating,
+			available, true);
 	}
 }

@@ -94,7 +94,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 	void 곡_조회로_일부만_저장된_앨범은_앨범_상세_조회_때_Apple에서_보충된다() {
 		// 곡 상세 조회 → 앨범은 수록곡 1개 + 앨범 아티스트에 피처링까지 들어간 상태로 저장됨
 		given(appleMusicClient.getTrack(track2Id)).willReturn(Optional.of(trackWithFeat()));
-		trackService.getTrack(track2Id);
+		trackService.getTrack(track2Id, null);
 
 		given(appleMusicClient.getAlbum(albumId)).willReturn(Optional.of(albumDetail()));
 		AlbumResponse response = albumService.getAlbum(albumId);
@@ -111,7 +111,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 		albumService.getAlbum(albumId);
 
 		given(appleMusicClient.getTrack(track2Id)).willReturn(Optional.of(trackWithFeat()));
-		TrackResponse track = trackService.getTrack(track2Id);
+		TrackResponse track = trackService.getTrack(track2Id, null);
 
 		verify(appleMusicClient, times(1)).getTrack(track2Id);
 		assertThat(track.artists()).extracting("name").containsExactly("메인 가수", "피처링 가수");
@@ -123,7 +123,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 	void 곡_조회로_저장된_이미지_없는_아티스트는_상세_조회_때_Apple에서_보충된다() {
 		// 곡 include로 온 아티스트는 이미지가 없다
 		given(appleMusicClient.getTrack(track2Id)).willReturn(Optional.of(trackWithFeat()));
-		trackService.getTrack(track2Id);
+		trackService.getTrack(track2Id, null);
 
 		given(appleMusicClient.getArtist(mainArtistId)).willReturn(Optional.of(artistDetail()));
 		ArtistResponse response = artistService.getArtist(mainArtistId);

@@ -16,7 +16,10 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -31,6 +34,20 @@ public class SecurityConfig {
 	private final JwtTokenAuthenticationFilter jwtTokenAuthenticationFilter;
 	private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 	private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
+
+	/** API 문서에서 "공개"인 조회 API */
+	private static final String[] PUBLIC_GET_PATHS = {
+		"/api/tracks/**", "/api/albums/**", "/api/artists/**"
+	};
+
+	/**
+	 * 공개 API 접근 규칙: 토큰이 없으면 통과, 정상 토큰이면 통과(로그인 사용자로 처리).
+	 * 토큰을 보냈는데 만료·위조면 거부 → 401 TOKEN_EXPIRED / INVALID_TOKEN.
+	 * 그냥 통과시키면 만료된 토큰을 보낸 앱이 refresh 없이 "내 별점"이 빠진 응답을 받게 된다
+	 */
+	private static final AuthorizationManager<RequestAuthorizationContext> PUBLIC_UNLESS_BAD_TOKEN =
+		(authentication, context) -> new AuthorizationDecision(
+			context.getRequest().getAttribute(JwtTokenAuthenticationFilter.AUTH_ERROR) == null);
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) {
@@ -49,6 +66,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 				.requestMatchers("/api/auth/**").permitAll()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
+				// 공개 API: 토큰 없이 호출 가능, 토큰이 있으면 사용자 식별(내 별점 등)
+				.requestMatchers(HttpMethod.GET, PUBLIC_GET_PATHS).access(PUBLIC_UNLESS_BAD_TOKEN)
 				.anyRequest().authenticated()
 			)
 			.addFilterBefore(jwtTokenAuthenticationFilter,

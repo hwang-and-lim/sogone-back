@@ -71,7 +71,7 @@ class AppleFallbackIntegrationTest extends IntegrationTestSupport {
 	void 완전한_곡은_Apple을_부르지_않고_partial_false() {
 		catalogUpsertService.trackUpsert(trackFromSongApi());
 
-		TrackResponse response = trackService.getTrack(trackId);
+		TrackResponse response = trackService.getTrack(trackId, null);
 
 		assertThat(response.partial()).isFalse();
 		verify(appleMusicClient, never()).getTrack(anyString());
@@ -83,7 +83,7 @@ class AppleFallbackIntegrationTest extends IntegrationTestSupport {
 		catalogUpsertService.albumUpsert(albumDetail());
 		given(appleMusicClient.getTrack(trackId)).willThrow(new AppleMusicRateLimitException());
 
-		TrackResponse response = trackService.getTrack(trackId);
+		TrackResponse response = trackService.getTrack(trackId, null);
 
 		assertThat(response.partial()).isTrue();
 		assertThat(response.title()).isEqualTo("장애 테스트 곡");
@@ -94,7 +94,7 @@ class AppleFallbackIntegrationTest extends IntegrationTestSupport {
 	void DB에_없는_곡은_Apple_장애면_503() {
 		given(appleMusicClient.getTrack(trackId)).willThrow(new AppleMusicUnavailableException());
 
-		assertThatThrownBy(() -> trackService.getTrack(trackId))
+		assertThatThrownBy(() -> trackService.getTrack(trackId, null))
 			.isInstanceOf(BusinessException.class)
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ErrorCode.EXTERNAL_API_UNAVAILABLE);
@@ -105,7 +105,7 @@ class AppleFallbackIntegrationTest extends IntegrationTestSupport {
 		catalogUpsertService.albumUpsert(albumDetail());
 		given(appleMusicClient.getTrack(trackId)).willReturn(java.util.Optional.of(trackFromSongApi()));
 
-		TrackResponse response = trackService.getTrack(trackId);
+		TrackResponse response = trackService.getTrack(trackId, null);
 
 		assertThat(response.partial()).isFalse();
 		assertThat(response.artists()).isNotEmpty();
