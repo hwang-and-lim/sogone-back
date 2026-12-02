@@ -15,6 +15,8 @@ public enum ErrorCode {
 	NOT_VERIFY_EMAIL(HttpStatus.BAD_REQUEST, "인증되지 않은 이메일입니다."),
 	NO_MATCH_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호가 일치하지 않습니다."),
 	NO_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호로 가입한 계정이 아닙니다."),
+	CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 팔로우할 수 없습니다."),
+	CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),
 
 	// 401 Unauthorized
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
@@ -28,6 +30,7 @@ public enum ErrorCode {
 	FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
 	USER_RESTRICTED(HttpStatus.FORBIDDEN, "제한된 계정입니다."),
 	REVIEW_REMOVED(HttpStatus.FORBIDDEN, "운영자가 지운 리뷰는 다시 쓸 수 없습니다."),
+	BLOCKED_USER(HttpStatus.FORBIDDEN, "차단 관계인 사용자입니다."),
 
 	// 404 Not Found
 	NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
