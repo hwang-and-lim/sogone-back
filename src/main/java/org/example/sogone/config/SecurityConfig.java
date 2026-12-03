@@ -38,7 +38,7 @@ public class SecurityConfig {
 	/** API 문서에서 "공개"인 조회 API */
 	private static final String[] PUBLIC_GET_PATHS = {
 		"/api/tracks/**", "/api/albums/**", "/api/artists/**", "/api/genres", "/api/genres/**",
-		"/api/search", "/api/users/**", "/api/tags/*/tracks"
+		"/api/search", "/api/users/**", "/api/tags/*/tracks", "/api/posts/**"
 	};
 
 	/**

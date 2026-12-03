@@ -1,0 +1,64 @@
+package org.example.sogone.community.controller;
+
+import org.example.sogone.community.dto.PostCard;
+import org.example.sogone.community.dto.PostCreateRequest;
+import org.example.sogone.community.dto.PostDetail;
+import org.example.sogone.community.dto.PostUpdateRequest;
+import org.example.sogone.community.service.PostService;
+import org.example.sogone.global.common.ApiResponse;
+import org.example.sogone.global.common.PageResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+/** 커뮤니티 글 (조회는 공개, 쓰기·수정·삭제는 로그인) */
+@RestController
+@RequiredArgsConstructor
+public class PostController {
+	private final PostService postService;
+
+	@PostMapping("/api/posts")
+	public ResponseEntity<ApiResponse<PostDetail>> create(
+		@Valid @RequestBody PostCreateRequest request, @AuthenticationPrincipal Long userId) {
+		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(postService.create(userId, request)));
+	}
+
+	@GetMapping("/api/posts/{postId}")
+	public ResponseEntity<ApiResponse<PostDetail>> getDetail(
+		@PathVariable Long postId, @AuthenticationPrincipal Long viewerId) {
+		return ResponseEntity.ok(ApiResponse.ok(postService.getDetail(postId, viewerId)));
+	}
+
+	@PatchMapping("/api/posts/{postId}")
+	public ResponseEntity<ApiResponse<PostDetail>> update(
+		@PathVariable Long postId, @Valid @RequestBody PostUpdateRequest request, @AuthenticationPrincipal Long userId) {
+		return ResponseEntity.ok(ApiResponse.ok(postService.update(userId, postId, request)));
+	}
+
+	@DeleteMapping("/api/posts/{postId}")
+	public ResponseEntity<Void> delete(@PathVariable Long postId, @AuthenticationPrincipal Long userId) {
+		postService.delete(userId, postId);
+		return ResponseEntity.noContent().build();
+	}
+
+	/** 사용자가 쓴 글 (API 문서 4-4) */
+	@GetMapping("/api/users/{userId}/posts")
+	public ResponseEntity<ApiResponse<PageResponse<PostCard>>> getUserPosts(
+		@PathVariable Long userId,
+		@RequestParam(defaultValue = "0") int page,
+		@RequestParam(defaultValue = "" + PageResponse.DEFAULT_SIZE) int size,
+		@AuthenticationPrincipal Long viewerId) {
+		return ResponseEntity.ok(ApiResponse.ok(postService.getUserPosts(userId, viewerId, page, size)));
+	}
+}

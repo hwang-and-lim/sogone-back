@@ -18,6 +18,7 @@ public enum ErrorCode {
 	INVALID_TAG(HttpStatus.BAD_REQUEST, "사용할 수 없는 태그입니다."),
 	CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 팔로우할 수 없습니다."),
 	CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),
+	GENRE_REQUIRED(HttpStatus.BAD_REQUEST, "장르를 골라 주세요."),
 
 	// 401 Unauthorized
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
