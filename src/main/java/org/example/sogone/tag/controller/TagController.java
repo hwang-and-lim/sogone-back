@@ -1,0 +1,43 @@
+package org.example.sogone.tag.controller;
+
+import java.util.List;
+
+import org.example.sogone.global.common.ApiResponse;
+import org.example.sogone.global.common.PageResponse;
+import org.example.sogone.tag.dto.TagChip;
+import org.example.sogone.tag.dto.TagTrackItem;
+import org.example.sogone.tag.service.TagQueryService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import lombok.RequiredArgsConstructor;
+
+/** 태그 추천 칩·자동완성 (로그인), 태그의 곡 (공개) */
+@RestController
+@RequiredArgsConstructor
+public class TagController {
+	private final TagQueryService tagQueryService;
+
+	@GetMapping("/api/tags/suggestions")
+	public ResponseEntity<ApiResponse<List<TagChip>>> suggestions(
+		@RequestParam(required = false) String trackAppleId, @AuthenticationPrincipal Long userId) {
+		return ResponseEntity.ok(ApiResponse.ok(tagQueryService.suggestions(userId, trackAppleId)));
+	}
+
+	@GetMapping("/api/tags/autocomplete")
+	public ResponseEntity<ApiResponse<List<TagChip>>> autocomplete(@RequestParam String q) {
+		return ResponseEntity.ok(ApiResponse.ok(tagQueryService.autocomplete(q)));
+	}
+
+	@GetMapping("/api/tags/{tagId}/tracks")
+	public ResponseEntity<ApiResponse<PageResponse<TagTrackItem>>> tagTracks(
+		@PathVariable Long tagId,
+		@RequestParam(defaultValue = "0") int page,
+		@RequestParam(defaultValue = "" + PageResponse.DEFAULT_SIZE) int size) {
+		return ResponseEntity.ok(ApiResponse.ok(tagQueryService.tagTracks(tagId, page, size)));
+	}
+}
