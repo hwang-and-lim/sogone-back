@@ -18,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 @Repository
 @RequiredArgsConstructor
 public class UserRelationRepository {
-	private static final int HIT_RATE_MIN_COUNT = 5;
+	public static final int HIT_RATE_MIN_COUNT = 5;
 
 	private final NamedParameterJdbcTemplate jdbc;
 
