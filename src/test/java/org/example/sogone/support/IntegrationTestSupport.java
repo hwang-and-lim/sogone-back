@@ -40,6 +40,7 @@ import tools.jackson.databind.ObjectMapper;
 	// 재시도 대기를 줄여 테스트 시간을 아끼고, 통계는 테스트가 직접 flush하도록 자동 반영 주기를 길게 둔다
 	"apple.music.resilience.retry.initial-backoff=10ms",
 	"apple.music.stats.flush-interval=PT1H",
+	"community.hot-score.interval=PT1H",
 	// 테스트 전용으로 생성한 EC P-256 키 (Apple 키 아님). 실제 Apple 호출에는 쓸 수 없다
 	"apple.music.private-key=LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ1dlWGwvSXMybk9LUTA3N1QKUHVJTUEyaVkzcDcwL1BzV3AyQkRlcWpTYmtPaFJBTkNBQVROYlF5SHU2aHA2aGtBYU1aaVlrM3lqVzI5eVpyWQpTZzluNXlHS1l0MlBCVFBIUHk1QUYweHFTRHJ3L0pxamxEN2tnN3pFWTVONitaWkVHdGhFZXVMNgotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg=="
 })

@@ -3,10 +3,15 @@ package org.example.sogone.community.controller;
 import org.example.sogone.community.dto.PostCard;
 import org.example.sogone.community.dto.PostCreateRequest;
 import org.example.sogone.community.dto.PostDetail;
+import org.example.sogone.community.dto.PostPeriod;
+import org.example.sogone.community.dto.PostSort;
+import org.example.sogone.community.dto.PostType;
 import org.example.sogone.community.dto.PostUpdateRequest;
+import org.example.sogone.community.service.PostListService;
 import org.example.sogone.community.service.PostService;
 import org.example.sogone.global.common.ApiResponse;
 import org.example.sogone.global.common.PageResponse;
+import org.example.sogone.rating.dto.LikeResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,6 +20,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +33,33 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PostController {
 	private final PostService postService;
+	private final PostListService postListService;
+
+	/** 글 목록 (API 문서 12-1) */
+	@GetMapping("/api/posts")
+	public ResponseEntity<ApiResponse<PageResponse<PostCard>>> getPosts(
+		@RequestParam(required = false) PostType type,
+		@RequestParam(required = false) String genre,
+		@RequestParam(defaultValue = "HOT") PostSort sort,
+		@RequestParam(defaultValue = "WEEK") PostPeriod period,
+		@RequestParam(required = false) String tag,
+		@RequestParam(required = false) Integer decade,
+		@RequestParam(defaultValue = "0") int page,
+		@RequestParam(defaultValue = "" + PageResponse.DEFAULT_SIZE) int size,
+		@AuthenticationPrincipal Long viewerId) {
+		return ResponseEntity.ok(ApiResponse.ok(
+			postListService.getPosts(type, genre, sort, period, tag, decade, viewerId, page, size)));
+	}
+
+	@PutMapping("/api/posts/{postId}/like")
+	public ResponseEntity<ApiResponse<LikeResponse>> like(@PathVariable Long postId, @AuthenticationPrincipal Long userId) {
+		return ResponseEntity.ok(ApiResponse.ok(postListService.like(userId, postId)));
+	}
+
+	@DeleteMapping("/api/posts/{postId}/like")
+	public ResponseEntity<ApiResponse<LikeResponse>> unlike(@PathVariable Long postId, @AuthenticationPrincipal Long userId) {
+		return ResponseEntity.ok(ApiResponse.ok(postListService.unlike(userId, postId)));
+	}
 
 	@PostMapping("/api/posts")
 	public ResponseEntity<ApiResponse<PostDetail>> create(
