@@ -20,6 +20,9 @@ public enum ErrorCode {
 	CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),
 	GENRE_REQUIRED(HttpStatus.BAD_REQUEST, "장르를 골라 주세요."),
 	INVALID_PARENT(HttpStatus.BAD_REQUEST, "대댓글에는 답글을 달 수 없습니다."),
+	COLLECTION_LIMIT(HttpStatus.BAD_REQUEST, "컬렉션은 100개까지 만들 수 있습니다."),
+	COLLECTION_FULL(HttpStatus.BAD_REQUEST, "컬렉션에는 200곡까지 담을 수 있습니다."),
+	ORDER_MISMATCH(HttpStatus.BAD_REQUEST, "보낸 곡 목록이 컬렉션의 곡과 다릅니다."),
 
 	// 401 Unauthorized
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
@@ -55,6 +58,7 @@ public enum ErrorCode {
 	// 409 Conflict
 	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 존재하는 닉네임입니다."),
 	ALREADY_ONBOARDED(HttpStatus.CONFLICT, "이미 온보딩을 마쳤습니다."),
+	ALREADY_IN_COLLECTION(HttpStatus.CONFLICT, "이미 컬렉션에 담긴 곡입니다."),
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 존재하는 이메일입니다."),
 	DATA_CONFLICT(HttpStatus.CONFLICT, "요청이 충돌되었습니다."),
 
