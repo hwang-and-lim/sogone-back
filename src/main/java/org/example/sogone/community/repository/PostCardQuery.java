@@ -84,6 +84,29 @@ public class PostCardQuery {
 		return count == null ? 0 : count;
 	}
 
+	/** 이 곡을 첨부한 글 id (정상 글만, 최신순, 차단 관계 제외) */
+	public List<Long> findTrackPostIds(String appleId, Long viewerId, int page, int size) {
+		return jdbc.queryForList("SELECT p.id FROM posts p " + TRACK_POSTS
+				+ " ORDER BY p.created_at DESC, p.id DESC LIMIT :size OFFSET :offset",
+			trackParams(appleId, viewerId).addValue("size", size).addValue("offset", (long)page * size), Long.class);
+	}
+
+	public long countTrackPosts(String appleId, Long viewerId) {
+		Long count = jdbc.queryForObject("SELECT count(*) FROM posts p " + TRACK_POSTS, trackParams(appleId, viewerId),
+			Long.class);
+		return count == null ? 0 : count;
+	}
+
+	private static final String TRACK_POSTS = """
+		WHERE p.status = 'NORMAL' AND p.deleted_at IS NULL
+		  AND EXISTS (SELECT 1 FROM post_tracks pt JOIN tracks t ON t.id = pt.track_id
+		              WHERE pt.post_id = p.id AND t.apple_id = :appleId)
+		""" + BlockedUsers.excludeFor("p.user_id");
+
+	private MapSqlParameterSource trackParams(String appleId, Long viewerId) {
+		return new MapSqlParameterSource().addValue("appleId", appleId).addValue("viewerId", viewerId, Types.BIGINT);
+	}
+
 	private MapSqlParameterSource userParams(Long userId, Long viewerId) {
 		return new MapSqlParameterSource().addValue("userId", userId).addValue("viewerId", viewerId, Types.BIGINT);
 	}

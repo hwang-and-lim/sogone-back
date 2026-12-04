@@ -34,6 +34,7 @@ public class CommentService {
 	private final CatalogEnsureService catalogEnsureService;
 	private final UserRestrictionGuard userRestrictionGuard;
 	private final TransactionTemplate transactionTemplate;
+	private final WriteRateLimiter writeRateLimiter;
 
 	public PageResponse<CommentItem> getComments(Long postId, CommentSort sort, Long viewerId, int page, int size) {
 		if (page < 0 || size < 1) {
@@ -51,6 +52,7 @@ public class CommentService {
 	/** 쓰기. 붙인 곡은 트랜잭션 밖에서 먼저 DB에 저장한다 */
 	public CommentItem create(Long userId, Long postId, CommentCreateRequest request) {
 		userRestrictionGuard.assertCanWrite(userId);
+		writeRateLimiter.checkComment(userId);
 		assertCommentable(postId);
 		if (request.parentId() != null) {
 			CommentState parent = commentRepository.findState(request.parentId())

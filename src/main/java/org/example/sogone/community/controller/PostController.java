@@ -85,6 +85,16 @@ public class PostController {
 		return ResponseEntity.noContent().build();
 	}
 
+	/** 이 곡이 추천된 글 (API 문서 5-5) */
+	@GetMapping("/api/tracks/{appleId}/posts")
+	public ResponseEntity<ApiResponse<PageResponse<PostCard>>> getTrackPosts(
+		@PathVariable String appleId,
+		@RequestParam(defaultValue = "0") int page,
+		@RequestParam(defaultValue = "" + PageResponse.DEFAULT_SIZE) int size,
+		@AuthenticationPrincipal Long viewerId) {
+		return ResponseEntity.ok(ApiResponse.ok(postService.getTrackPosts(appleId, viewerId, page, size)));
+	}
+
 	/** 사용자가 쓴 글 (API 문서 4-4) */
 	@GetMapping("/api/users/{userId}/posts")
 	public ResponseEntity<ApiResponse<PageResponse<PostCard>>> getUserPosts(
