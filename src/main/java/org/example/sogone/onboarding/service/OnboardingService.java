@@ -22,6 +22,9 @@ import org.example.sogone.onboarding.repository.OnboardingRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.example.sogone.outbox.OutboxEventTypes;
+import org.example.sogone.outbox.OutboxRepository;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -36,6 +39,7 @@ public class OnboardingService {
 	private static final Pattern NICKNAME = Pattern.compile("^[가-힣A-Za-z0-9_]{2,20}$");
 
 	private final OnboardingRepository onboardingRepository;
+	private final OutboxRepository outboxRepository;
 	private final ArtistFollowRepository artistFollowRepository;
 	private final AppleMusicClient appleMusicClient;
 	private final CatalogEnsureService catalogEnsureService;
@@ -86,7 +90,7 @@ public class OnboardingService {
 
 	/**
 	 * 온보딩 완료. DB에 없는 곡·아티스트는 Apple에서 받아 먼저 저장(트랜잭션 밖)한 뒤 한 트랜잭션으로 저장한다.
-	 * 추천 후보 계산 요청(outbox OnboardingCompleted)은 outbox 기능(#59)에서 연결
+	 * 끝나면 추천 후보 계산을 요청한다 (outbox OnboardingCompleted)
 	 */
 	public void complete(Long userId, OnboardingCompleteRequest request) {
 		List<Long> genreIds = request.genreIds().stream().distinct().toList();
@@ -126,6 +130,8 @@ public class OnboardingService {
 			}
 			onboardingRepository.saveFavoriteTracks(userId, trackIds, sources);
 			onboardingRepository.markOnboarded(userId);
+			outboxRepository.append("USER", userId, OutboxEventTypes.ONBOARDING_COMPLETED,
+				"{\"userId\":%d}".formatted(userId));   // 추천 후보 계산 요청
 		});
 	}
 

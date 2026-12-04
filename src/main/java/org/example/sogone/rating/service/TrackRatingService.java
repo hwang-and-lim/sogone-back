@@ -20,6 +20,9 @@ import org.example.sogone.tag.service.TrackTagService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.example.sogone.outbox.OutboxEventTypes;
+import org.example.sogone.outbox.OutboxRepository;
+
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -31,6 +34,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class TrackRatingService {
 	private final TrackRepository trackRepository;
+	private final OutboxRepository outboxRepository;
 	private final TrackRatingRepository trackRatingRepository;
 	private final RatingStatsRepository ratingStatsRepository;
 	private final RatingQueryRepository ratingQueryRepository;
@@ -54,6 +58,8 @@ public class TrackRatingService {
 					applyAll(userId, trackId, StatsDelta.created(score));
 					ratingStatsRepository.applyWeekly(trackId, 1, score);
 					trackRatingRepository.markWishlistRated(userId, trackId);
+					outboxRepository.append("TRACK_RATING", insertedId.get(), OutboxEventTypes.RATING_CREATED,
+						"{\"userId\":%d,\"trackId\":%d,\"score\":%d}".formatted(userId, trackId, score));
 				} else {
 					// 같은 순간 다른 요청이 먼저 만들었다 → 수정으로 처리
 					existing = trackRatingRepository.findForUpdate(userId, trackId);
@@ -65,6 +71,9 @@ public class TrackRatingService {
 				if (row.score() != score) {
 					trackRatingRepository.updateScore(row.id(), score);
 					applyAll(userId, trackId, StatsDelta.changed(row.score(), score));
+					outboxRepository.append("TRACK_RATING", row.id(), OutboxEventTypes.RATING_CHANGED,
+						"{\"userId\":%d,\"trackId\":%d,\"previousScore\":%d,\"score\":%d}"
+							.formatted(userId, trackId, row.score(), score));
 					if (ratingStatsRepository.isThisWeek(row.createdAt())) {
 						ratingStatsRepository.applyWeekly(trackId, 0, score - row.score());
 					}
