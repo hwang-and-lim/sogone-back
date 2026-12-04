@@ -24,7 +24,7 @@ public record PostDetail(
 	int commentCount,
 	int wishlistCount,
 	boolean likedByMe,
-	Object bestComment,
+	CommentItem bestComment,
 	boolean genreAuto,
 	boolean isMine,
 	String status,

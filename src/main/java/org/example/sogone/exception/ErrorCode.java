@@ -19,6 +19,7 @@ public enum ErrorCode {
 	CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 팔로우할 수 없습니다."),
 	CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),
 	GENRE_REQUIRED(HttpStatus.BAD_REQUEST, "장르를 골라 주세요."),
+	INVALID_PARENT(HttpStatus.BAD_REQUEST, "대댓글에는 답글을 달 수 없습니다."),
 
 	// 401 Unauthorized
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),

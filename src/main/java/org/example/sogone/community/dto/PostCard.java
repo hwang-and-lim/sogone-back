@@ -25,7 +25,7 @@ public record PostCard(
 	int commentCount,
 	int wishlistCount,
 	boolean likedByMe,
-	Object bestComment,
+	CommentItem bestComment,
 	Instant createdAt
 ) {
 }
