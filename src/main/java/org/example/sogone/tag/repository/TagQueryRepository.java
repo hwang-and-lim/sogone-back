@@ -24,9 +24,9 @@ import lombok.RequiredArgsConstructor;
 @Repository
 @RequiredArgsConstructor
 public class TagQueryRepository {
-	/** 칩에 나올 수 있는 태그: 활성 + 대표(묶이지 않음) + 공식이거나 다른 태그가 묶여 있는 대표 태그 */
+	/** 칩에 나올 수 있는 태그: 활성 + 칩 노출 + 대표(묶이지 않음) + 공식이거나 다른 태그가 묶여 있는 대표 태그 */
 	private static final String CHIP_ELIGIBLE = """
-		g.status = 'ACTIVE' AND g.canonical_tag_id IS NULL
+		g.status = 'ACTIVE' AND g.show_in_chips AND g.canonical_tag_id IS NULL
 		AND (g.is_official OR EXISTS (SELECT 1 FROM tags m WHERE m.canonical_tag_id = g.id))
 		""";
 

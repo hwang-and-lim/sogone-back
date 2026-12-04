@@ -10,6 +10,8 @@ public enum ErrorCode {
 	// 400 Bad Request
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
 	CANNOT_REPORT_SELF(HttpStatus.BAD_REQUEST, "내 콘텐츠나 나 자신은 신고할 수 없습니다."),
+	CHAINED_MERGE(HttpStatus.BAD_REQUEST, "다른 태그에 묶인 태그로는 묶을 수 없습니다 (묶기는 한 단계만)."),
+	TOO_MANY_ARTISTS(HttpStatus.BAD_REQUEST, "장르별 활성 온보딩 아티스트는 최대 12명입니다."),
 	CANNOT_CHANGE_OWN_ROLE(HttpStatus.BAD_REQUEST, "내 권한은 바꿀 수 없습니다."),
 	NOT_RESTRICTED(HttpStatus.BAD_REQUEST, "이용 제한 중인 사용자가 아닙니다."),
 	UNSUPPORTED_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 로그인 플랫폼입니다."),
@@ -68,7 +70,7 @@ public enum ErrorCode {
 	ALREADY_ONBOARDED(HttpStatus.CONFLICT, "이미 온보딩을 마쳤습니다."),
 	NOT_ONBOARDED(HttpStatus.CONFLICT, "온보딩을 먼저 마쳐 주세요."),
 	ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고했습니다."),
-	ALREADY_HANDLED(HttpStatus.CONFLICT, "이미 처리된 신고입니다."),
+	ALREADY_HANDLED(HttpStatus.CONFLICT, "이미 처리된 요청입니다."),
 	ALREADY_IN_COLLECTION(HttpStatus.CONFLICT, "이미 컬렉션에 담긴 곡입니다."),
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 존재하는 이메일입니다."),
 	DATA_CONFLICT(HttpStatus.CONFLICT, "요청이 충돌되었습니다."),
