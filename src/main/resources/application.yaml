@@ -73,3 +73,10 @@ push:
     bundle-id: ${APNS_BUNDLE_ID:}
     private-key: ${APNS_PRIVATE_KEY:}          # .p8 내용을 Base64로
     sandbox: ${APNS_SANDBOX:true}
+
+# 취향 프로필·비슷한 곡 배치 (매일 새벽). CF는 평가가 충분히 쌓인 뒤 켠다
+taste:
+  batch-cron: ${TASTE_BATCH_CRON:0 0 4 * * *}
+  cf-enabled: ${TASTE_CF_ENABLED:false}
+  cf-min-total-ratings: ${TASTE_CF_MIN_TOTAL_RATINGS:1000}
+  cf-min-common-users: ${TASTE_CF_MIN_COMMON_USERS:3}
