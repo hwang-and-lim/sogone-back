@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.sogone.community.dto.CommentItem;
 import org.example.sogone.community.dto.PostAttachment;
 import org.example.sogone.community.dto.PostAuthor;
 import org.example.sogone.community.dto.PostCard;
@@ -39,24 +40,27 @@ public class PostCardQuery {
 	public static final int BODY_PREVIEW_LENGTH = 120;
 
 	private final NamedParameterJdbcTemplate jdbc;
+	private final CommentQuery commentQuery;
 
 	/** 글 카드 목록 (ids 순서 그대로, 없는 id는 건너뜀) */
 	public List<PostCard> cards(List<Long> ids, Long viewerId) {
 		Loaded loaded = load(ids, viewerId);
+		Map<Long, CommentItem> best = bestComments(loaded, viewerId);
 		return ids.stream().filter(loaded.rows::containsKey).map(id -> {
 			Row r = loaded.rows.get(id);
 			return new PostCard(r.id, r.type, r.genre, r.title, preview(r.body), r.author,
 				loaded.attachments(id), loaded.tags(id), r.likeCount, r.commentCount, r.wishlistCount, r.likedByMe,
-				null, r.createdAt);
+				best.get(id), r.createdAt);
 		}).toList();
 	}
 
 	/** 글 상세. 노출 여부(삭제·블라인드)는 호출하는 쪽에서 먼저 판단한다 */
 	public Optional<PostDetail> detail(Long id, Long viewerId) {
 		Loaded loaded = load(List.of(id), viewerId);
+		Map<Long, CommentItem> best = bestComments(loaded, viewerId);
 		return Optional.ofNullable(loaded.rows.get(id)).map(r -> new PostDetail(r.id, r.type, r.genre, r.title, r.body,
 			r.author, loaded.attachments(id), loaded.tags(id), r.likeCount, r.commentCount, r.wishlistCount,
-			r.likedByMe, null, r.genreAuto, r.author.userId().equals(viewerId), r.status, r.createdAt, r.updatedAt));
+			r.likedByMe, best.get(id), r.genreAuto, r.author.userId().equals(viewerId), r.status, r.createdAt, r.updatedAt));
 	}
 
 	/** 사용자가 쓴 글 id (정상 글만, 최신순, 차단 관계면 비어 있음) */
@@ -85,6 +89,13 @@ public class PostCardQuery {
 	}
 
 	/* ========================= 조립 ========================= */
+
+	/** 베스트 답변은 REQUEST(찾아요) 글에만 */
+	private Map<Long, CommentItem> bestComments(Loaded loaded, Long viewerId) {
+		List<Long> requestIds = loaded.rows.values().stream()
+			.filter(r -> r.type == PostType.REQUEST).map(Row::id).toList();
+		return commentQuery.bestComments(requestIds, viewerId);
+	}
 
 	private Loaded load(List<Long> ids, Long viewerId) {
 		Loaded loaded = new Loaded();
