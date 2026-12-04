@@ -150,9 +150,9 @@ public class CommentQuery {
 			rs.getTimestamp("created_at").toInstant(), rs.getBoolean("liked"));
 	}
 
-	/** 삭제된 댓글은 자리만, 블라인드된 댓글은 안내 문구로 본문을 가린다 */
+	/** 삭제된 댓글(운영자 삭제 포함)은 자리만, 블라인드된 댓글은 안내 문구로 본문을 가린다 */
 	private CommentItem item(Row r, Map<Long, List<TrackCard.Track>> tracks, Long viewerId, List<CommentItem> replies) {
-		if (r.deleted) {
+		if (r.deleted || "REMOVED".equals(r.status)) {
 			return new CommentItem(r.id, null, CommentItem.DELETED_BODY, List.of(), r.likeCount, false, false, true,
 				r.createdAt, replies);
 		}
