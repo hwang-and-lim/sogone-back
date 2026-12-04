@@ -9,6 +9,7 @@ import lombok.Getter;
 public enum ErrorCode {
 	// 400 Bad Request
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
+	CANNOT_REPORT_SELF(HttpStatus.BAD_REQUEST, "내 콘텐츠나 나 자신은 신고할 수 없습니다."),
 	UNSUPPORTED_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 로그인 플랫폼입니다."),
 	NO_MATCH_CODE(HttpStatus.BAD_REQUEST, "인증코드가 일치하지 않습니다."),
 	INVALID_EMAIL(HttpStatus.BAD_REQUEST, "이메일 형식이 올바르지 않습니다."),
@@ -61,6 +62,7 @@ public enum ErrorCode {
 	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 존재하는 닉네임입니다."),
 	ALREADY_ONBOARDED(HttpStatus.CONFLICT, "이미 온보딩을 마쳤습니다."),
 	NOT_ONBOARDED(HttpStatus.CONFLICT, "온보딩을 먼저 마쳐 주세요."),
+	ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고했습니다."),
 	ALREADY_IN_COLLECTION(HttpStatus.CONFLICT, "이미 컬렉션에 담긴 곡입니다."),
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 존재하는 이메일입니다."),
 	DATA_CONFLICT(HttpStatus.CONFLICT, "요청이 충돌되었습니다."),

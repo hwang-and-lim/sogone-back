@@ -48,7 +48,7 @@ public class CollectionQuery {
 	}
 
 	private static final String EXPLORE = """
-		WHERE c.deleted_at IS NULL AND c.is_public AND c.item_count >= %d
+		WHERE c.deleted_at IS NULL AND c.is_public AND c.status = 'NORMAL' AND c.item_count >= %d
 		""".formatted(MIN_ITEMS_FOR_EXPLORE) + BlockedUsers.excludeFor("c.user_id");
 
 	/** 사용자의 컬렉션: 본인이면 비공개 포함, 남이면 공개만 (차단 관계면 비어 있음) */
@@ -66,7 +66,8 @@ public class CollectionQuery {
 	}
 
 	private static final String USER = """
-		WHERE c.user_id = :userId AND c.deleted_at IS NULL AND (c.is_public OR c.user_id = :viewerId)
+		WHERE c.user_id = :userId AND c.deleted_at IS NULL
+		  AND ((c.is_public AND c.status = 'NORMAL') OR c.user_id = :viewerId)
 		""" + BlockedUsers.excludeFor("c.user_id");
 
 	/** 내 컬렉션 전부 (비공개 포함, 최근 수정순) */

@@ -48,10 +48,11 @@ public class CollectionRepository {
 
 	public Optional<CollectionState> findState(Long id, boolean forUpdate) {
 		return jdbc.query("""
-				SELECT user_id, is_public, deleted_at IS NOT NULL AS deleted, item_count FROM collections WHERE id = :id
+				SELECT user_id, is_public, deleted_at IS NOT NULL AS deleted, item_count, status = 'BLINDED' AS blinded
+				FROM collections WHERE id = :id
 				""" + (forUpdate ? " FOR UPDATE" : ""), Map.of("id", id),
 			(rs, n) -> new CollectionState(rs.getLong("user_id"), rs.getBoolean("is_public"), rs.getBoolean("deleted"),
-				rs.getInt("item_count"))).stream().findFirst();
+				rs.getInt("item_count"), rs.getBoolean("blinded"))).stream().findFirst();
 	}
 
 	public int countActive(Long userId) {
