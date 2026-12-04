@@ -10,6 +10,8 @@ public enum ErrorCode {
 	// 400 Bad Request
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
 	CANNOT_REPORT_SELF(HttpStatus.BAD_REQUEST, "내 콘텐츠나 나 자신은 신고할 수 없습니다."),
+	CANNOT_CHANGE_OWN_ROLE(HttpStatus.BAD_REQUEST, "내 권한은 바꿀 수 없습니다."),
+	NOT_RESTRICTED(HttpStatus.BAD_REQUEST, "이용 제한 중인 사용자가 아닙니다."),
 	UNSUPPORTED_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 로그인 플랫폼입니다."),
 	NO_MATCH_CODE(HttpStatus.BAD_REQUEST, "인증코드가 일치하지 않습니다."),
 	INVALID_EMAIL(HttpStatus.BAD_REQUEST, "이메일 형식이 올바르지 않습니다."),
@@ -35,6 +37,7 @@ public enum ErrorCode {
 
 	// 403 Forbidden
 	FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
+	SAME_ADMIN(HttpStatus.FORBIDDEN, "제재를 요청한 운영자는 승인할 수 없습니다."),
 	USER_RESTRICTED(HttpStatus.FORBIDDEN, "제한된 계정입니다."),
 	REVIEW_REMOVED(HttpStatus.FORBIDDEN, "운영자가 지운 리뷰는 다시 쓸 수 없습니다."),
 	BLOCKED_USER(HttpStatus.FORBIDDEN, "차단 관계인 사용자입니다."),
@@ -51,6 +54,7 @@ public enum ErrorCode {
 	NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
 	IMPRESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "추천 기록을 찾을 수 없습니다."),
 	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고를 찾을 수 없습니다."),
+	SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND, "제재 기록을 찾을 수 없습니다."),
 	GENRE_NOT_FOUND(HttpStatus.NOT_FOUND, "장르를 찾을 수 없습니다."),
 	TAG_NOT_FOUND(HttpStatus.NOT_FOUND, "태그를 찾을 수 없습니다."),
 	RATING_NOT_FOUND(HttpStatus.NOT_FOUND, "평가를 찾을 수 없습니다."),

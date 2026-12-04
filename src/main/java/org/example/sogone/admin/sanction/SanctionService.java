@@ -72,6 +72,45 @@ public class SanctionService {
 		return new SanctionResponse(id, SanctionResponse.APPLIED);
 	}
 
+	/** 영구 제한 2차 승인: 요청한 운영자와 다른 운영자만 */
+	@Transactional
+	public SanctionResponse approve(Long adminId, Long sanctionId) {
+		SanctionRepository.PendingPermanent pending = sanctionRepository.lockPermanent(sanctionId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.SANCTION_NOT_FOUND));
+		if (pending.approvedBy() != null) {
+			throw new BusinessException(ErrorCode.ALREADY_HANDLED);
+		}
+		if (pending.createdBy().equals(adminId)) {
+			throw new BusinessException(ErrorCode.SAME_ADMIN);
+		}
+		UserState before = sanctionRepository.lockUser(pending.userId())
+			.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+		sanctionRepository.approve(sanctionId, adminId);
+		sanctionRepository.restrict(pending.userId(), null);
+		sanctionRepository.deleteSessions(pending.userId());
+		auditLogger.record(adminId, AuditAction.SANCTION_APPLY, "USER", pending.userId(), state(before),
+			withAction(state(new UserState("RESTRICTED", null)), SanctionAction.PERMANENT, sanctionId), "영구 제한 승인");
+		notify(pending.userId(), sanctionId, message(SanctionAction.PERMANENT, null, pending.reason()));
+		return new SanctionResponse(sanctionId, SanctionResponse.APPLIED);
+	}
+
+	/** 제한 해제: LIFTED 기록 + ACTIVE. 제한 중이 아니면 400 */
+	@Transactional
+	public SanctionResponse lift(Long adminId, Long userId, String reason) {
+		UserState before = sanctionRepository.lockUser(userId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+		if (!"RESTRICTED".equals(before.status())) {
+			throw new BusinessException(ErrorCode.NOT_RESTRICTED);
+		}
+		Long id = sanctionRepository.insert(userId, SanctionAction.LIFTED, null, Instant.now(), null, reason.strip(),
+			null, null, adminId);
+		sanctionRepository.activate(userId);
+		auditLogger.record(adminId, AuditAction.SANCTION_LIFT, "USER", userId, state(before),
+			withAction(state(new UserState("ACTIVE", null)), SanctionAction.LIFTED, id), reason.strip());
+		notify(userId, id, message(SanctionAction.LIFTED, null, reason));
+		return new SanctionResponse(id, SanctionResponse.APPLIED);
+	}
+
 	/** 사용자에게 제재 알림 (영구 제한은 승인될 때) */
 	public void notify(Long userId, Long sanctionId, String message) {
 		notificationService.notifySystem(userId, NotificationType.SANCTION, TargetType.USER, userId,

@@ -64,6 +64,32 @@ public class SanctionRepository {
 			Long.class);
 	}
 
+	public record PendingPermanent(Long userId, Long createdBy, String reason, Long approvedBy) {
+	}
+
+	/** 영구 제한 요청 (FOR UPDATE). 다른 종류면 empty */
+	public Optional<PendingPermanent> lockPermanent(Long sanctionId) {
+		return jdbc.query("""
+				SELECT user_id, created_by, reason, approved_by FROM user_sanctions
+				WHERE id = :id AND action = 'PERMANENT' FOR UPDATE
+				""", Map.of("id", sanctionId),
+			(rs, n) -> new PendingPermanent(rs.getLong("user_id"), rs.getLong("created_by"), rs.getString("reason"),
+				(Long)rs.getObject("approved_by"))).stream().findFirst();
+	}
+
+	public void approve(Long sanctionId, Long approvedBy) {
+		jdbc.update("UPDATE user_sanctions SET approved_by = :approvedBy, starts_at = now() WHERE id = :id",
+			Map.of("id", sanctionId, "approvedBy", approvedBy));
+	}
+
+	/** 기간이 지난 제한을 푼다 (영구 제한은 restricted_until이 없어 그대로). @return 풀린 사용자 수 */
+	public int releaseExpired() {
+		return jdbc.update("""
+				UPDATE users SET status = 'ACTIVE', restricted_until = NULL, updated_at = now()
+				WHERE status = 'RESTRICTED' AND restricted_until IS NOT NULL AND restricted_until <= now()
+				""", Map.of());
+	}
+
 	public boolean reportExists(Long reportId) {
 		return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM reports WHERE id = :id)",
 			Map.of("id", reportId), Boolean.class));

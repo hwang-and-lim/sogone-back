@@ -85,3 +85,7 @@ taste:
 recommendation:
   candidate-cron: ${RECOMMENDATION_CANDIDATE_CRON:0 30 4 * * *}
   daily-cron: ${RECOMMENDATION_DAILY_CRON:0 0 0 * * *}
+
+# 기간이 지난 이용 제한 해제 (매시간)
+admin:
+  sanction-expiry-cron: ${ADMIN_SANCTION_EXPIRY_CRON:0 0 * * * *}
