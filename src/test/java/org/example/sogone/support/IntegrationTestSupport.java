@@ -41,6 +41,7 @@ import tools.jackson.databind.ObjectMapper;
 	"apple.music.resilience.retry.initial-backoff=10ms",
 	"apple.music.stats.flush-interval=PT1H",
 	"community.hot-score.interval=PT1H",
+	"outbox.poll-interval=PT1H",
 	// 테스트는 같은 사용자로 글·댓글을 여러 개 쓰므로 도배 방지 한도를 크게 둔다 (한도 동작은 카운터를 채워 확인)
 	"community.rate-limit.post-max=1000",
 	"community.rate-limit.comment-max=1000",

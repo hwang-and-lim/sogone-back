@@ -8,6 +8,8 @@ import java.util.Optional;
 import org.example.sogone.notification.dto.NotificationItem;
 import org.example.sogone.notification.dto.NotificationType;
 import org.example.sogone.notification.dto.TargetType;
+import org.example.sogone.outbox.OutboxEventTypes;
+import org.example.sogone.outbox.OutboxRepository;
 import org.example.sogone.user.dto.UserSummary;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -23,6 +25,7 @@ public class NotificationRepository {
 	public static final String RECENT = "created_at >= now() - interval '90 days'";
 
 	private final NamedParameterJdbcTemplate jdbc;
+	private final OutboxRepository outboxRepository;
 
 	/** 묶을 수 있는 1시간 안의 같은 알림 (잠금) */
 	public Optional<Grouped> findGroupable(Long userId, NotificationType type, TargetType targetType, Long targetId) {
@@ -62,13 +65,10 @@ public class NotificationRepository {
 			Long.class);
 	}
 
-	/** 푸시 발송 요청을 outbox에 남긴다 (발송은 #59) */
+	/** 푸시 발송 요청을 outbox에 남긴다 (PushDispatchHandler가 발송) */
 	public void addPushEvent(Long notificationId, Long userId, NotificationType type) {
-		jdbc.update("""
-				INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload)
-				VALUES ('NOTIFICATION', :id, 'PUSH_REQUESTED', CAST(:payload AS jsonb))
-				""", Map.of("id", String.valueOf(notificationId), "payload",
-			"{\"notificationId\":%d,\"userId\":%d,\"type\":\"%s\"}".formatted(notificationId, userId, type.name())));
+		outboxRepository.append("NOTIFICATION", notificationId, OutboxEventTypes.PUSH_REQUESTED,
+			"{\"notificationId\":%d,\"userId\":%d,\"type\":\"%s\"}".formatted(notificationId, userId, type.name()));
 	}
 
 	public Optional<String> findActiveNickname(Long userId) {
