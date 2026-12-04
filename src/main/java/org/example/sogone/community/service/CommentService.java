@@ -22,6 +22,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.example.sogone.notification.dto.NotificationType;
+import org.example.sogone.notification.dto.TargetType;
+import org.example.sogone.notification.service.NotificationService;
+
 import lombok.RequiredArgsConstructor;
 
 /** 댓글·대댓글 쓰기, 목록, 삭제, 좋아요 (API 문서 12-6 ~ 12-8) */
@@ -35,6 +39,7 @@ public class CommentService {
 	private final UserRestrictionGuard userRestrictionGuard;
 	private final TransactionTemplate transactionTemplate;
 	private final WriteRateLimiter writeRateLimiter;
+	private final NotificationService notificationService;
 
 	public PageResponse<CommentItem> getComments(Long postId, CommentSort sort, Long viewerId, int page, int size) {
 		if (page < 0 || size < 1) {
@@ -54,6 +59,7 @@ public class CommentService {
 		userRestrictionGuard.assertCanWrite(userId);
 		writeRateLimiter.checkComment(userId);
 		assertCommentable(postId);
+		Long parentAuthorId = null;
 		if (request.parentId() != null) {
 			CommentState parent = commentRepository.findState(request.parentId())
 				.filter(p -> p.postId().equals(postId) && !p.deleted())
@@ -61,7 +67,9 @@ public class CommentService {
 			if (parent.parentId() != null) {
 				throw new BusinessException(ErrorCode.INVALID_PARENT);   // 대댓글의 대댓글은 없음 (1단계만)
 			}
+			parentAuthorId = parent.userId();
 		}
+		Long replyTo = parentAuthorId;   // 람다에서 쓰려고 final로
 		List<Long> trackIds = new ArrayList<>();
 		if (request.trackAppleIds() != null) {
 			for (String appleId : new LinkedHashSet<>(request.trackAppleIds())) {
@@ -73,13 +81,19 @@ public class CommentService {
 		}
 
 		Long commentId = transactionTemplate.execute(status -> {
-			assertCommentable(postId);
+			Long postAuthorId = assertCommentable(postId);
 			Long id = commentRepository.insert(postId, userId, request.parentId(), request.body().strip());
 			for (int i = 0; i < trackIds.size(); i++) {
 				commentRepository.insertTrack(id, trackIds.get(i), i + 1);
 			}
 			commentRepository.addCommentCount(postId, 1);
-			// TODO(#58): 글 작성자에게 COMMENT 알림 (대댓글이면 부모 댓글 작성자에게도, 내 글·내 댓글이면 없음)
+			// 글 작성자에게, 대댓글이면 부모 댓글 작성자에게도 (같은 사람이면 한 번만, 자기 자신이면 없음)
+			notificationService.notify(postAuthorId, NotificationType.COMMENT, userId, TargetType.POST, postId,
+				"회원님의 글에 댓글을 남겼어요");
+			if (replyTo != null && !replyTo.equals(postAuthorId)) {
+				notificationService.notify(replyTo, NotificationType.COMMENT, userId, TargetType.POST, postId,
+					"회원님의 댓글에 답글을 남겼어요");
+			}
 			return id;
 		});
 		return commentQuery.one(commentId, userId);
@@ -102,9 +116,11 @@ public class CommentService {
 	@Transactional
 	public LikeResponse like(Long userId, Long commentId) {
 		userRestrictionGuard.assertCanWrite(userId);
-		assertLikable(commentId);
-		commentRepository.like(commentId, userId);
-		// TODO(#58): 새로 좋아요했고 남의 댓글이면 작성자에게 COMMENT_LIKE 알림
+		Long authorId = assertLikable(commentId);
+		if (commentRepository.like(commentId, userId)) {
+			notificationService.notify(authorId, NotificationType.COMMENT_LIKE, userId, TargetType.COMMENT, commentId,
+				"회원님의 댓글을 좋아해요");
+		}
 		return new LikeResponse(commentRepository.likeCount(commentId), true);
 	}
 
@@ -117,14 +133,15 @@ public class CommentService {
 	}
 
 	/** 삭제·블라인드된 글에는 댓글을 달 수 없다 (404) */
-	private void assertCommentable(Long postId) {
-		postRepository.findState(postId, false)
+	private Long assertCommentable(Long postId) {
+		return postRepository.findState(postId, false)
 			.filter(s -> !s.deleted() && "NORMAL".equals(s.status()))
-			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND))
+			.userId();
 	}
 
 	/** 삭제·블라인드된 댓글이나 보이지 않는 글의 댓글은 404 */
-	private void assertLikable(Long commentId) {
+	private Long assertLikable(Long commentId) {
 		CommentState state = commentRepository.findState(commentId)
 			.filter(CommentState::isActive)
 			.orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
@@ -132,5 +149,6 @@ public class CommentService {
 		if (post.deleted() || !"NORMAL".equals(post.status())) {
 			throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
 		}
+		return state.userId();
 	}
 }
