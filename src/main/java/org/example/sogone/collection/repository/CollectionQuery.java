@@ -67,13 +67,14 @@ public class CollectionQuery {
 
 	private static final String USER = """
 		WHERE c.user_id = :userId AND c.deleted_at IS NULL
-		  AND ((c.is_public AND c.status = 'NORMAL') OR c.user_id = :viewerId)
+		  AND ((c.is_public AND c.status = 'NORMAL') OR (c.user_id = :viewerId AND c.status <> 'REMOVED'))
 		""" + BlockedUsers.excludeFor("c.user_id");
 
 	/** 내 컬렉션 전부 (비공개 포함, 최근 수정순) */
 	public List<Long> findMineIds(Long userId) {
 		return jdbc.queryForList("""
-				SELECT id FROM collections WHERE user_id = :userId AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC
+				SELECT id FROM collections WHERE user_id = :userId AND deleted_at IS NULL AND status <> 'REMOVED'
+				ORDER BY updated_at DESC, id DESC
 				""", Map.of("userId", userId), Long.class);
 	}
 
