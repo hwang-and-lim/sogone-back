@@ -20,9 +20,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
 /** 인생곡·즐겨찾는 장르·남의 평가 목록 */
+@Tag(name = "8. 들어볼래요·인생곡·듣기 기록")
 @RestController
 @RequiredArgsConstructor
 public class FavoriteController {
@@ -31,12 +34,14 @@ public class FavoriteController {
 	private final org.example.sogone.user.service.UserRelationService userRelationService;
 
 	// 공개: 인생곡 최대 10곡, position 순
+	@Operation(summary = "사용자의 인생곡")
 	@GetMapping("/api/users/{userId}/favorite-tracks")
 	public ResponseEntity<ApiResponse<List<FavoriteTrackItem>>> getFavoriteTracks(
 		@PathVariable Long userId, @AuthenticationPrincipal Long viewerId) {
 		return ResponseEntity.ok(ApiResponse.ok(favoriteService.getFavoriteTracks(userId, viewerId)));
 	}
 
+	@Operation(summary = "인생곡 통째로 바꾸기")
 	@PutMapping("/api/me/favorite-tracks")
 	public ResponseEntity<ApiResponse<List<FavoriteTrackItem>>> replaceFavoriteTracks(
 		@RequestBody AppleIdsRequest request, @AuthenticationPrincipal Long userId) {
@@ -44,11 +49,13 @@ public class FavoriteController {
 			request.appleIds() == null ? List.of() : request.appleIds())));
 	}
 
+	@Operation(summary = "즐겨찾는 장르")
 	@GetMapping("/api/me/favorite-genres")
 	public ResponseEntity<ApiResponse<List<GenreSummary>>> getFavoriteGenres(@AuthenticationPrincipal Long userId) {
 		return ResponseEntity.ok(ApiResponse.ok(favoriteService.getFavoriteGenres(userId)));
 	}
 
+	@Operation(summary = "즐겨찾는 장르 통째로 바꾸기")
 	@PutMapping("/api/me/favorite-genres")
 	public ResponseEntity<ApiResponse<List<GenreSummary>>> replaceFavoriteGenres(
 		@RequestBody GenreIdsRequest request, @AuthenticationPrincipal Long userId) {
@@ -59,6 +66,7 @@ public class FavoriteController {
 	 * 남의 평가 목록 (공개, API 문서 4-3): 나만 보기·가려진 리뷰는 글만 null, 별점은 보여 준다.
 	 * reviewOnly=true면 리뷰가 보이는 것만
 	 */
+	@Operation(summary = "사용자의 평가 목록")
 	@GetMapping("/api/users/{userId}/ratings")
 	public ResponseEntity<ApiResponse<UserRatingsPage>> getUserRatings(
 		@PathVariable Long userId,

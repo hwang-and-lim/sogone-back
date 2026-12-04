@@ -19,9 +19,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "1. 인증")
 @RestController
 @RequestMapping("/api/auth/social")
 @RequiredArgsConstructor
@@ -29,6 +32,7 @@ public class SocialAuthController {
 	private final SocialAuthService socialAuthService;
 	private final AuthResponseFactory authResponseFactory;
 
+	@Operation(summary = "소셜 로그인·가입")
 	@PostMapping("/{provider}")
 	public ResponseEntity<ApiResponse<AuthResponse>> login(
 		@PathVariable String provider,

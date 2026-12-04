@@ -11,9 +11,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
 /** 검색 (공개 API) */
+@Tag(name = "5. 음악 정보")
 @RestController
 @RequestMapping("/api/search")
 @RequiredArgsConstructor
@@ -25,6 +28,7 @@ public class SearchController {
 	 * - ALL: 종류별 5개 { tracks, albums, artists, users, partial }
 	 * - 그 외: 페이지 응답 + partial
 	 */
+	@Operation(summary = "검색")
 	@GetMapping
 	public ResponseEntity<ApiResponse<?>> search(
 		@RequestParam(required = false) String q,

@@ -11,14 +11,18 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "9. 추천·홈")
 @RestController
 @RequiredArgsConstructor
 public class SimilarTrackController {
 	private final SimilarTrackService similarTrackService;
 
 	/** 비슷한 곡 (공개): CF 결과 먼저, 남는 자리는 내용 기반 */
+	@Operation(summary = "비슷한 곡")
 	@GetMapping("/api/tracks/{appleId}/similar")
 	public ResponseEntity<ApiResponse<List<SimilarTrackItem>>> similar(
 		@PathVariable String appleId,

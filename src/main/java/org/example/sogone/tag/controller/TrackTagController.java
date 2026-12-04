@@ -13,15 +13,19 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /** 곡에 태그 달기 (로그인·제한 불가) */
+@Tag(name = "7. 태그")
 @RestController
 @RequiredArgsConstructor
 public class TrackTagController {
 	private final TrackTagService trackTagService;
 
+	@Operation(summary = "이 곡에 내가 단 태그 통째로 바꾸기")
 	@PutMapping("/api/tracks/{appleId}/tags")
 	public ResponseEntity<ApiResponse<List<TagSummary>>> replaceMyTags(
 		@PathVariable String appleId,

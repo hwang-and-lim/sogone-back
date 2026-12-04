@@ -21,10 +21,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /** 내 정보·설정 (로그인 필요) */
+@Tag(name = "2. 내 정보·설정")
 @RestController
 @RequestMapping("/api/me")
 @RequiredArgsConstructor
@@ -32,11 +35,13 @@ public class MeController {
 	private final MeService meService;
 	private final UserRelationService userRelationService;
 
+	@Operation(summary = "내 정보")
 	@GetMapping
 	public ResponseEntity<ApiResponse<MeResponse>> getMe(@AuthenticationPrincipal Long userId) {
 		return ResponseEntity.ok(ApiResponse.ok(meService.getMe(userId)));
 	}
 
+	@Operation(summary = "프로필 수정")
 	@PatchMapping
 	public ResponseEntity<ApiResponse<MeResponse>> updateProfile(
 		@RequestBody ProfileUpdateRequest request,
@@ -45,6 +50,7 @@ public class MeController {
 		return ResponseEntity.ok(ApiResponse.ok(meService.updateProfile(userId, request)));
 	}
 
+	@Operation(summary = "비밀번호 변경")
 	@PutMapping("/password")
 	public ResponseEntity<Void> changePassword(
 		@RequestBody @Valid PasswordChangeRequest request,
@@ -55,6 +61,7 @@ public class MeController {
 	}
 
 	// 탈퇴: DELETE /api/me { password, reason }
+	@Operation(summary = "탈퇴")
 	@DeleteMapping
 	public ResponseEntity<Void> withdraw(
 		@RequestBody(required = false) WithdrawRequest request,
@@ -65,6 +72,7 @@ public class MeController {
 	}
 
 	// 내 차단 목록: GET /api/me/blocks?page=0
+	@Operation(summary = "내 차단 목록")
 	@GetMapping("/blocks")
 	public ResponseEntity<ApiResponse<PageResponse<BlockedUserItem>>> getBlocks(
 		@RequestParam(defaultValue = "0") int page,
@@ -74,6 +82,7 @@ public class MeController {
 		return ResponseEntity.ok(ApiResponse.ok(userRelationService.getBlockedUsers(userId, page, size)));
 	}
 
+	@Operation(summary = "알림 설정")
 	@PutMapping("/push-settings")
 	public ResponseEntity<ApiResponse<PushSettings>> updatePushSettings(
 		@RequestBody @Valid PushSettings settings,

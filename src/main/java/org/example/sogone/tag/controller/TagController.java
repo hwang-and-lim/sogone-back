@@ -14,25 +14,31 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
 /** 태그 추천 칩·자동완성 (로그인), 태그의 곡 (공개) */
+@Tag(name = "7. 태그")
 @RestController
 @RequiredArgsConstructor
 public class TagController {
 	private final TagQueryService tagQueryService;
 
+	@Operation(summary = "리뷰 쓰기 추천 칩")
 	@GetMapping("/api/tags/suggestions")
 	public ResponseEntity<ApiResponse<List<TagChip>>> suggestions(
 		@RequestParam(required = false) String trackAppleId, @AuthenticationPrincipal Long userId) {
 		return ResponseEntity.ok(ApiResponse.ok(tagQueryService.suggestions(userId, trackAppleId)));
 	}
 
+	@Operation(summary = "태그 자동완성")
 	@GetMapping("/api/tags/autocomplete")
 	public ResponseEntity<ApiResponse<List<TagChip>>> autocomplete(@RequestParam String q) {
 		return ResponseEntity.ok(ApiResponse.ok(tagQueryService.autocomplete(q)));
 	}
 
+	@Operation(summary = "태그의 곡")
 	@GetMapping("/api/tags/{tagId}/tracks")
 	public ResponseEntity<ApiResponse<PageResponse<TagTrackItem>>> tagTracks(
 		@PathVariable Long tagId,

@@ -10,13 +10,17 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "15. 운영자")
 @RestController
 @RequiredArgsConstructor
 public class AuditLogController {
 	private final AuditLogger auditLogger;
 
+	@Operation(summary = "작업 기록")
 	@GetMapping("/api/admin/audit-logs")
 	@Transactional(readOnly = true)
 	public ResponseEntity<ApiResponse<PageResponse<AuditLogItem>>> auditLogs(
