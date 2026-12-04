@@ -25,8 +25,12 @@ public class GlobalExceptionHandler {
 		ErrorResponse body = (e instanceof UserRestrictedException restricted)
 			? ErrorResponse.restricted(restricted.getRestrictedUntil())
 			: ErrorResponse.of(code);
-		return ResponseEntity.status(code.getStatus())
-			.body(ApiResponse.fail(body, ""));
+		ResponseEntity.BodyBuilder response = ResponseEntity.status(code.getStatus());
+		if (e instanceof RateLimitedException limited) {
+			response.header(org.springframework.http.HttpHeaders.RETRY_AFTER,
+				String.valueOf(Math.max(1, limited.getRetryAfter().toSeconds())));
+		}
+		return response.body(ApiResponse.fail(body, ""));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

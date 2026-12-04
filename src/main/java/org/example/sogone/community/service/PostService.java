@@ -43,6 +43,7 @@ public class PostService {
 	private final UserRestrictionGuard userRestrictionGuard;
 	private final UserRelationRepository userRelationRepository;
 	private final TransactionTemplate transactionTemplate;
+	private final WriteRateLimiter writeRateLimiter;
 
 	/** DB id로 바꾼 첨부 (trackId·albumId 중 하나만) */
 	private record Resolved(Long trackId, Long albumId) {
@@ -50,6 +51,7 @@ public class PostService {
 
 	public PostDetail create(Long userId, PostCreateRequest request) {
 		userRestrictionGuard.assertCanWrite(userId);
+		writeRateLimiter.checkPost(userId);
 		List<AttachmentRequest> attachments = request.attachments() == null ? List.of() : request.attachments();
 		validateAttachments(request.type(), attachments);
 		List<String> tagNames = normalizeTags(request.tags());
@@ -139,6 +141,17 @@ public class PostService {
 		List<Long> ids = postCardQuery.findUserPostIds(userId, viewerId, page, pageSize);
 		return PageResponse.of(postCardQuery.cards(ids, viewerId), page, pageSize,
 			postCardQuery.countUserPosts(userId, viewerId));
+	}
+
+	/** 이 곡이 추천된 글 (곡 상세, API 문서 5-5). DB에 없는 곡이면 빈 목록 */
+	public PageResponse<PostCard> getTrackPosts(String appleId, Long viewerId, int page, int size) {
+		if (page < 0 || size < 1) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}
+		int pageSize = Math.min(size, PageResponse.MAX_SIZE);
+		List<Long> ids = postCardQuery.findTrackPostIds(appleId, viewerId, page, pageSize);
+		return PageResponse.of(postCardQuery.cards(ids, viewerId), page, pageSize,
+			postCardQuery.countTrackPosts(appleId, viewerId));
 	}
 
 	/* ========================= 내부 ========================= */

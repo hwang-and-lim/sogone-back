@@ -91,7 +91,7 @@ public class CommentQuery {
 	}
 
 	/**
-	 * 글마다 베스트 답변: 좋아요 1개 이상인 정상 댓글 중 가장 많은 것 (같으면 먼저 쓴 댓글).
+	 * 글마다 베스트 답변: 좋아요 1개 이상인 정상 최상위 댓글 중 가장 많은 것 (같으면 먼저 쓴 댓글).
 	 * 차단 관계 사용자의 댓글은 뺀다
 	 */
 	public Map<Long, CommentItem> bestComments(List<Long> postIds, Long viewerId) {
@@ -103,7 +103,7 @@ public class CommentQuery {
 				       c.body, c.status, c.like_count, c.deleted_at IS NOT NULL AS deleted, c.created_at,
 				       EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = c.id AND l.user_id = :viewerId) AS liked
 				FROM comments c JOIN users u ON u.id = c.user_id
-				WHERE c.post_id IN (:postIds) AND c.like_count >= 1 AND c.deleted_at IS NULL AND c.status = 'NORMAL'
+				WHERE c.post_id IN (:postIds) AND c.parent_id IS NULL AND c.like_count >= 1 AND c.deleted_at IS NULL AND c.status = 'NORMAL'
 				""" + BlockedUsers.excludeFor("c.user_id") + """
 				ORDER BY c.post_id, c.like_count DESC, c.created_at, c.id
 				""", params(viewerId).addValue("postIds", postIds), (rs, n) -> row(rs));
