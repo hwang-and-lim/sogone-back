@@ -13,16 +13,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /** 곡 별점 (로그인 필요) */
+@Tag(name = "6. 평가·리뷰")
 @RestController
 @RequestMapping("/api/tracks/{appleId}/rating")
 @RequiredArgsConstructor
 public class TrackRatingController {
 	private final TrackRatingService trackRatingService;
 
+	@Operation(summary = "곡 별점 남기기·바꾸기")
 	@PutMapping
 	public ResponseEntity<ApiResponse<RatingResponse>> rate(
 		@PathVariable String appleId,
@@ -32,6 +36,7 @@ public class TrackRatingController {
 		return ResponseEntity.ok(ApiResponse.ok(trackRatingService.rate(userId, appleId, request)));
 	}
 
+	@Operation(summary = "곡 평가 삭제 (리뷰·태그도 함께)")
 	@DeleteMapping
 	public ResponseEntity<Void> delete(
 		@PathVariable String appleId,

@@ -22,11 +22,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
 /** 들어볼래요·듣기 기록 (로그인 필요) */
+@Tag(name = "8. 들어볼래요·인생곡·듣기 기록")
 @RestController
 @RequiredArgsConstructor
 public class WishlistController {
@@ -35,6 +38,7 @@ public class WishlistController {
 	private final WishlistService wishlistService;
 
 	// GET /api/me/wishlist?filter=UNRATED&page=0
+	@Operation(summary = "들어볼래요 목록")
 	@GetMapping("/api/me/wishlist")
 	public ResponseEntity<ApiResponse<PageResponse<WishlistItem>>> getWishlist(
 		@RequestParam(defaultValue = "ALL") WishlistFilter filter,
@@ -44,6 +48,7 @@ public class WishlistController {
 		return ResponseEntity.ok(ApiResponse.ok(wishlistService.getItems(userId, filter, page, size)));
 	}
 
+	@Operation(summary = "들어볼래요에 담기")
 	@PutMapping("/api/me/wishlist/{appleId}")
 	public ResponseEntity<Void> add(
 		@PathVariable String appleId,
@@ -53,6 +58,7 @@ public class WishlistController {
 		return ResponseEntity.noContent().build();
 	}
 
+	@Operation(summary = "들어볼래요에서 빼기")
 	@DeleteMapping("/api/me/wishlist/{appleId}")
 	public ResponseEntity<Void> remove(@PathVariable String appleId, @AuthenticationPrincipal Long userId) {
 		wishlistService.remove(userId, appleId);
@@ -60,6 +66,7 @@ public class WishlistController {
 	}
 
 	// 듣기 기록 1개 → 202. 플랫폼은 X-Platform 헤더 (IOS·ANDROID·WEB)
+	@Operation(summary = "듣기 기록 1건")
 	@PostMapping("/api/events/listen")
 	public ResponseEntity<Void> listen(
 		@RequestBody @Valid ListenEventRequest event,
@@ -70,6 +77,7 @@ public class WishlistController {
 	}
 
 	// 여러 개를 모아서 (최대 50개)
+	@Operation(summary = "듣기 기록 여러 건")
 	@PostMapping("/api/events/listen/batch")
 	public ResponseEntity<Void> listenBatch(
 		@RequestBody @Valid BatchRequest request,

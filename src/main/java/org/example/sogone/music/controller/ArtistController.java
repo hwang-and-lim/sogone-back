@@ -15,8 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "5. 음악 정보")
 @RestController
 @RequestMapping("/api/artists")
 @RequiredArgsConstructor
@@ -24,6 +27,7 @@ public class ArtistController {
 	private final ArtistService artistService;
 	private final ArtistFollowService artistFollowService;
 
+	@Operation(summary = "아티스트 상세")
 	@GetMapping("/{appleId}")
 	public ResponseEntity<ApiResponse<ArtistResponse>> getArtist(
 		@PathVariable String appleId,
@@ -33,6 +37,7 @@ public class ArtistController {
 	}
 
 	// 디스코그래피 더보기: GET /api/artists/{appleId}/albums?cursor=eyJvZmZzZXQiOjI1fQ
+	@Operation(summary = "디스코그래피 더보기")
 	@GetMapping("/{appleId}/albums")
 	public ResponseEntity<ApiResponse<ArtistAlbumsPage>> getArtistAlbums(
 		@PathVariable String appleId,
@@ -42,6 +47,7 @@ public class ArtistController {
 	}
 
 	// 팔로우: 이미 팔로우 중이어도 204 (로그인 필요)
+	@Operation(summary = "아티스트 팔로우")
 	@PutMapping("/{appleId}/follow")
 	public ResponseEntity<Void> follow(
 		@PathVariable String appleId,
@@ -52,6 +58,7 @@ public class ArtistController {
 	}
 
 	// 팔로우 취소: 팔로우하지 않았어도 204 (로그인 필요)
+	@Operation(summary = "아티스트 언팔로우")
 	@DeleteMapping("/{appleId}/follow")
 	public ResponseEntity<Void> unfollow(
 		@PathVariable String appleId,

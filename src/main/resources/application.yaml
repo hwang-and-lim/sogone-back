@@ -89,3 +89,14 @@ recommendation:
 # 기간이 지난 이용 제한 해제 (매시간)
 admin:
   sanction-expiry-cron: ${ADMIN_SANCTION_EXPIRY_CRON:0 0 * * * *}
+
+# Swagger (OpenAPI) 문서: /swagger-ui/index.html, /v3/api-docs. 운영에서는 SWAGGER_ENABLED=false
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    tags-sorter: alpha
+    operations-sorter: method
+    persist-authorization: true
+  default-produces-media-type: application/json

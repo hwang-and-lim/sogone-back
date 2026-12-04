@@ -67,6 +67,8 @@ public class SecurityConfig {
 				.requestMatchers("/error").permitAll()
 				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 				.requestMatchers("/api/auth/**").permitAll()
+				// Swagger 문서 (운영에서는 SWAGGER_ENABLED=false로 꺼서 경로 자체가 없음)
+				.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				// 공개 API: 토큰 없이 호출 가능, 토큰이 있으면 사용자 식별(내 별점 등)
 				.requestMatchers(HttpMethod.GET, PUBLIC_GET_PATHS).access(PUBLIC_UNLESS_BAD_TOKEN)

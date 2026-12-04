@@ -58,6 +58,9 @@ dependencies {
     // Social (Google, Apple ID token 검증)
     implementation 'org.springframework.security:spring-security-oauth2-jose'
 
+    // Swagger (OpenAPI 문서)
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
+
     // Valid
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 

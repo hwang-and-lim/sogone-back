@@ -27,9 +27,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "1. 인증")
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -40,6 +43,7 @@ public class AuthController {
 	private final EmailVerifyService emailVerifyService;
 	private final UserService userService;
 
+	@Operation(summary = "이메일 가입")
 	@PostMapping("/signup")
 	public ResponseEntity<ApiResponse<AuthResponse>> signup(@RequestBody @Valid SignupRequestDTO request) {
 		TokenPair tokens = authService.signup(request);
@@ -47,6 +51,7 @@ public class AuthController {
 		return authResponseFactory.tokenResponse(HttpStatus.CREATED, tokens);
 	}
 
+	@Operation(summary = "이메일 로그인")
 	@PostMapping("/login")
 	public ResponseEntity<ApiResponse<AuthResponse>> login(@RequestBody @Valid LoginRequestDTO request) {
 		TokenPair tokens = authService.login(request);
@@ -54,6 +59,7 @@ public class AuthController {
 		return authResponseFactory.tokenResponse(HttpStatus.OK, tokens);
 	}
 
+	@Operation(summary = "토큰 재발급")
 	@PostMapping("/reissue")
 	public ResponseEntity<ApiResponse<AuthResponse>> reissue(
 		@CookieValue(name = "${jwt.cookie.name}", required = false) String cookieRefreshToken,
@@ -68,6 +74,7 @@ public class AuthController {
 		return authResponseFactory.tokenResponse(HttpStatus.OK, tokens);
 	}
 
+	@Operation(summary = "로그아웃 (이 기기)")
 	@PostMapping("/logout")
 	public ResponseEntity<ApiResponse<Void>> logout(
 		@CookieValue(name = "${jwt.cookie.name}", required = false) String cookieRefreshToken,
@@ -87,6 +94,7 @@ public class AuthController {
 		return builder.body(ApiResponse.ok(null));
 	}
 
+	@Operation(summary = "이메일 인증 코드 보내기")
 	@PostMapping("/email/send-code")
 	public ResponseEntity<ApiResponse<Void>> emailSend(
 		@RequestBody @Valid EmailSendRequestDTO request
@@ -96,6 +104,7 @@ public class AuthController {
 		return ResponseEntity.ok().body(ApiResponse.ok(null));
 	}
 
+	@Operation(summary = "인증 코드 확인")
 	@PostMapping("/email/verify")
 	public ResponseEntity<ApiResponse<Void>> verifyEmailCode(
 		@RequestBody @Valid EmailVerifyCodeRequestDTO request
@@ -105,6 +114,7 @@ public class AuthController {
 		return ResponseEntity.ok().body(ApiResponse.ok(null));
 	}
 
+	@Operation(summary = "비밀번호 변경 (PUT /api/me/password와 같음)")
 	@PutMapping("/password/reset")
 	public ResponseEntity<ApiResponse<Void>> resetController(
 		@AuthenticationPrincipal Long userId,
@@ -115,6 +125,7 @@ public class AuthController {
 		return ResponseEntity.ok().body(ApiResponse.ok(null));
 	}
 
+	@Operation(summary = "모든 기기에서 로그아웃")
 	@PostMapping("/logout-all")
 	public ResponseEntity<ApiResponse<Void>> logoutAllSession(
 		@AuthenticationPrincipal Long userId
@@ -124,6 +135,7 @@ public class AuthController {
 		return ResponseEntity.ok().body(ApiResponse.ok(null));
 	}
 
+	@Operation(summary = "닉네임 중복 확인")
 	@GetMapping("/nickname")
 	public ResponseEntity<ApiResponse<Void>> isUsedNickname(
 		@RequestParam String nickname
