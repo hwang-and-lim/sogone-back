@@ -21,6 +21,10 @@ import org.example.sogone.user.service.UserRestrictionGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.example.sogone.notification.dto.NotificationType;
+import org.example.sogone.notification.dto.TargetType;
+import org.example.sogone.notification.service.NotificationService;
+
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -34,6 +38,7 @@ public class ReviewService {
 	private static final String REVIEW_REMOVED = "REMOVED";
 
 	private final ReviewRepository reviewRepository;
+	private final NotificationService notificationService;
 	private final RatingStatsRepository ratingStatsRepository;
 	private final RatingQueryRepository ratingQueryRepository;
 	private final UserRestrictionGuard userRestrictionGuard;
@@ -97,10 +102,13 @@ public class ReviewService {
 	@Transactional
 	public LikeResponse like(RatingTarget target, Long userId, Long ratingId) {
 		userRestrictionGuard.assertCanWrite(userId);
-		reviewRepository.lockVisibleReview(target, ratingId)
+		Long authorId = reviewRepository.lockVisibleReview(target, ratingId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
-		reviewRepository.like(target, userId, ratingId);
-		// 리뷰 작성자에게 REVIEW_LIKE 알림 (내 리뷰면 제외)은 알림 기능(#58)에서 연결
+		if (reviewRepository.like(target, userId, ratingId)) {
+			notificationService.notify(authorId, NotificationType.REVIEW_LIKE, userId,
+				target == RatingTarget.TRACK ? TargetType.TRACK_REVIEW : TargetType.ALBUM_REVIEW, ratingId,
+				"회원님의 리뷰를 좋아해요");
+		}
 		return new LikeResponse(reviewRepository.likeCount(target, ratingId), true);
 	}
 

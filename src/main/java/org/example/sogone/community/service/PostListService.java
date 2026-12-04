@@ -20,6 +20,10 @@ import org.example.sogone.user.service.UserRestrictionGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.example.sogone.notification.dto.NotificationType;
+import org.example.sogone.notification.dto.TargetType;
+import org.example.sogone.notification.service.NotificationService;
+
 import lombok.RequiredArgsConstructor;
 
 /** 글 목록(필터·정렬)과 글 좋아요 (API 문서 12-1, 12-5) */
@@ -33,6 +37,7 @@ public class PostListService {
 	private final PostRepository postRepository;
 	private final PostLikeRepository postLikeRepository;
 	private final UserRestrictionGuard userRestrictionGuard;
+	private final NotificationService notificationService;
 
 	public PageResponse<PostCard> getPosts(PostType type, String genre, PostSort sort, PostPeriod period, String tag,
 		Integer decade, Long viewerId, int page, int size) {
@@ -71,9 +76,11 @@ public class PostListService {
 	@Transactional
 	public LikeResponse like(Long userId, Long postId) {
 		userRestrictionGuard.assertCanWrite(userId);
-		assertLikable(postId);
-		postLikeRepository.like(postId, userId);
-		// TODO(#58): 새로 좋아요했고 남의 글이면 작성자에게 POST_LIKE 알림
+		Long authorId = assertLikable(postId);
+		if (postLikeRepository.like(postId, userId)) {
+			notificationService.notify(authorId, NotificationType.POST_LIKE, userId, TargetType.POST, postId,
+				"회원님의 글을 좋아해요");
+		}
 		return new LikeResponse(postLikeRepository.likeCount(postId), true);
 	}
 
@@ -85,10 +92,11 @@ public class PostListService {
 		return new LikeResponse(postLikeRepository.likeCount(postId), false);
 	}
 
-	/** 삭제·블라인드·운영자 삭제된 글은 404 */
-	private void assertLikable(Long postId) {
-		postRepository.findState(postId, false)
+	/** 삭제·블라인드·운영자 삭제된 글은 404. @return 글 작성자 id */
+	private Long assertLikable(Long postId) {
+		return postRepository.findState(postId, false)
 			.filter(s -> !s.deleted() && "NORMAL".equals(s.status()))
-			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND))
+			.userId();
 	}
 }

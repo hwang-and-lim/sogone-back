@@ -27,7 +27,8 @@ public class MeQueryRepository {
 				       COALESCE(s.rating_count, 0) AS rating_count, COALESCE(s.album_rating_count, 0) AS album_rating_count,
 				       COALESCE(s.review_count, 0) AS review_count, COALESCE(s.follower_count, 0) AS follower_count,
 				       COALESCE(s.following_count, 0) AS following_count,
-				       (SELECT count(*) FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL) AS unread
+				       (SELECT count(*) FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL
+				          AND n.created_at >= now() - interval '90 days') AS unread
 				FROM users u
 				LEFT JOIN LATERAL (
 				    -- LOCAL 수단을 먼저, 없으면 먼저 연결한 소셜 수단

@@ -10,6 +10,10 @@ import org.example.sogone.user.repository.UserRelationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.example.sogone.notification.dto.NotificationType;
+import org.example.sogone.notification.dto.TargetType;
+import org.example.sogone.notification.service.NotificationService;
+
 import lombok.RequiredArgsConstructor;
 
 /** 사용자 프로필·팔로우 (API 문서 4-1, 4-5, 4-6) */
@@ -17,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class UserRelationService {
 	private final UserRelationRepository userRelationRepository;
+	private final NotificationService notificationService;
 
 	/** 탈퇴한 사용자, 나를 차단한 사용자의 프로필은 404 */
 	@Transactional(readOnly = true)
@@ -40,7 +45,9 @@ public class UserRelationService {
 		if (userRelationRepository.isBlocking(me, target) || userRelationRepository.isBlocking(target, me)) {
 			throw new BusinessException(ErrorCode.BLOCKED_USER);
 		}
-		userRelationRepository.follow(me, target);
+		if (userRelationRepository.follow(me, target)) {
+			notificationService.notify(target, NotificationType.FOLLOW, me, TargetType.USER, me, "회원님을 팔로우해요");
+		}
 	}
 
 	/** 팔로우 취소. 팔로우하지 않았어도 성공 */
