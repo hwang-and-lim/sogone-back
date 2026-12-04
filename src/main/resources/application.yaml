@@ -80,3 +80,8 @@ taste:
   cf-enabled: ${TASTE_CF_ENABLED:false}
   cf-min-total-ratings: ${TASTE_CF_MIN_TOTAL_RATINGS:1000}
   cf-min-common-users: ${TASTE_CF_MIN_COMMON_USERS:3}
+
+# 추천 후보(새벽, 취향 배치 뒤)·오늘의 추천(자정) 배치
+recommendation:
+  candidate-cron: ${RECOMMENDATION_CANDIDATE_CRON:0 30 4 * * *}
+  daily-cron: ${RECOMMENDATION_DAILY_CRON:0 0 0 * * *}

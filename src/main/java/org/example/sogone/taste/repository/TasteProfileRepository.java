@@ -124,6 +124,15 @@ public class TasteProfileRepository {
 				.addValue("avgScore", avgScore, java.sql.Types.NUMERIC));
 	}
 
+	/** 저장된 프로필 {genre, tag, artist, decade} JSON. 없으면 empty */
+	public java.util.Optional<String> findProfileJson(Long userId) {
+		return jdbc.queryForList("""
+				SELECT json_build_object('genre', genre_weights, 'tag', tag_weights, 'artist', artist_weights,
+				                         'decade', decade_weights)::text
+				FROM user_taste_profiles WHERE user_id = :userId
+				""", Map.of("userId", userId), String.class).stream().findFirst();
+	}
+
 	/** 새벽 배치 대상: 취향 신호가 하나라도 있는 활성 사용자 */
 	public List<Long> findUsersWithSignals() {
 		return jdbc.queryForList("""
