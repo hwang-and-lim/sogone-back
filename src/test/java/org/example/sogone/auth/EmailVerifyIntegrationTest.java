@@ -132,6 +132,36 @@ class EmailVerifyIntegrationTest extends IntegrationTestSupport {
 		assertThat(localUserId).isEqualTo(socialUser.getId());
 	}
 
+	@Test
+	void 이메일로_가입된_주소는_메일을_보내지_않고_409() throws Exception {
+		String email = uniqueEmail();
+		sendCode(email);
+		verifyCode(email, codeOf(email));
+		signupWithoutVerify(email).andExpect(status().isCreated());
+		clearInvocations(mailSender);
+		redisTemplate.delete("email-verify:code:" + email);
+
+		sendCode(email)
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.data.code").value("DUPLICATE_EMAIL"));
+
+		then(mailSender).should(never()).send(any(MimeMessage.class));
+		assertThat(codeOf(email)).isNull();
+		assertThat(redisTemplate.opsForValue().get("email-verify:send-count:" + email)).isEqualTo("1");
+	}
+
+	@Test
+	void 소셜_계정만_있는_이메일은_인증_메일을_보낸다() throws Exception {
+		String email = uniqueEmail();
+		User socialUser = userService.save(uniqueNickname());
+		authProviderRepository.save(
+			UserAuthProvider.ofSocial(socialUser, Provider.KAKAO, "k-" + email, email, true, Instant.now()));
+
+		sendCode(email).andExpect(status().isOk());
+
+		then(mailSender).should().send(any(MimeMessage.class));
+	}
+
 	private ResultActions sendCode(String email) throws Exception {
 		return postJson("/api/auth/email/send-code", """
 			{"email":"%s"}

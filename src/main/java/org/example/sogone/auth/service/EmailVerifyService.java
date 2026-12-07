@@ -8,6 +8,8 @@ import java.time.Duration;
 import org.apache.commons.validator.routines.EmailValidator;
 import org.example.sogone.auth.dto.EmailSendRequestDTO;
 import org.example.sogone.auth.dto.EmailVerifyCodeRequestDTO;
+import org.example.sogone.auth.entity.type.Provider;
+import org.example.sogone.auth.repository.UserAuthProviderRepository;
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.redis.RedisSingleDataService;
@@ -29,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 public class EmailVerifyService {
 	private final JavaMailSender javaMailSender;
 	private final RedisSingleDataService redisSingleDataService;
+	private final UserAuthProviderRepository authProviderRepository;
 
 	private final static Duration TTL_1_HOURS = Duration.ofHours(1);
 	private final static Duration TTL_10_MINUTES = Duration.ofMinutes(10);
@@ -46,6 +49,11 @@ public class EmailVerifyService {
 		String email = EmailNormalizer.normalizeEmail(request.email());
 		if (!EmailValidator.getInstance().isValid(email)) {
 			throw new BusinessException(ErrorCode.INVALID_EMAIL);
+		}
+
+		// 이메일로 이미 가입했으면 메일을 보내지 않는다 (발송 횟수도 늘리지 않음). 소셜만 있는 이메일은 가입 때 연결되므로 보낸다
+		if (authProviderRepository.existsByProviderAndProviderUserId(Provider.LOCAL, email)) {
+			throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
 		}
 
 		String sendCountKey = EMAIL_VERIFY_SEND_COUNT + email;
