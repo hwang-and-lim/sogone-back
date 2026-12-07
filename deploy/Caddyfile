@@ -1,0 +1,6 @@
+# DOMAIN(.env)으로 Let's Encrypt 인증서를 자동 발급·갱신한다.
+# 공유기에서 80·443 포트를 미니 PC로 넘기고, DOMAIN의 DNS가 이 서버 IP를 가리켜야 한다.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy sogone-backend:8080
+}

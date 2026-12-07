@@ -41,3 +41,8 @@ logs/
 *.log
 README.md
 docs/
+
+# 7. 배포 설정·백업
+docker-compose*.yaml
+deploy/
+backups/
