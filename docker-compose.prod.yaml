@@ -1,6 +1,9 @@
 # 운영(미니 PC) 배포용
-# 실행: docker compose -f docker-compose.prod.yaml up -d --build
-# DB·Redis는 밖으로 포트를 열지 않고, 앱은 Caddy(HTTPS) 뒤에서만 받는다.
+# 기본 실행 (앱·DB·Redis, 호스트 Nginx가 127.0.0.1:8080으로 프록시):
+#   docker compose -f docker-compose.prod.yaml up -d --build
+# Nginx 대신 Caddy로 HTTPS까지 처리 (.env에 DOMAIN 필요):
+#   docker compose -f docker-compose.prod.yaml --profile caddy up -d --build
+# DB·Redis는 밖으로 포트를 열지 않는다.
 name: sogone
 
 services:
@@ -15,7 +18,7 @@ services:
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
       JAVA_TOOL_OPTIONS: ${JAVA_OPTS:--Xmx1g}
     ports:
-      - 127.0.0.1:8080:8080   # 미니 PC 안에서만 (점검·터널용)
+      - 127.0.0.1:8080:8080   # 미니 PC 안에서만 (Nginx·점검용)
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,8 +62,9 @@ services:
 
   caddy:
     image: caddy:2-alpine
+    profiles: [ caddy ]   # --profile caddy 일 때만 실행
     environment:
-      DOMAIN: ${DOMAIN:?DOMAIN is required}
+      DOMAIN: ${DOMAIN:-}
     ports:
       - 80:80
       - 443:443
