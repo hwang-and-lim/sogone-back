@@ -1,8 +1,6 @@
 # 운영(미니 PC) 배포용
-# 기본 실행 (앱·DB·Redis, 호스트 Nginx가 127.0.0.1:8080으로 프록시):
-#   docker compose -f docker-compose.prod.yaml up -d --build
-# Nginx 대신 Caddy로 HTTPS까지 처리 (.env에 DOMAIN 필요):
-#   docker compose -f docker-compose.prod.yaml --profile caddy up -d --build
+# 실행: docker compose -f docker-compose.prod.yaml up -d --build
+# HTTPS는 호스트의 Nginx + Certbot이 처리하고 127.0.0.1:8080으로 프록시한다 (deploy/nginx/sogone.conf).
 # DB·Redis는 밖으로 포트를 열지 않는다.
 name: sogone
 
@@ -60,25 +58,6 @@ services:
       retries: 10
     restart: unless-stopped
 
-  caddy:
-    image: caddy:2-alpine
-    profiles: [ caddy ]   # --profile caddy 일 때만 실행
-    environment:
-      DOMAIN: ${DOMAIN:-}
-    ports:
-      - 80:80
-      - 443:443
-      - 443:443/udp
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - sogone-backend
-    restart: unless-stopped
-
 volumes:
   postgres-data:
   redis-data:
-  caddy-data:
-  caddy-config:
