@@ -1,0 +1,42 @@
+{
+  "results": {
+    "songs": {
+      "href": "/v1/catalog/kr/search?limit=2&term=test&types=songs",
+      "next": "/v1/catalog/kr/search?offset=2&term=test&types=songs",
+      "data": [
+        {
+          "id": "1440857799",
+          "type": "songs",
+          "href": "/v1/catalog/kr/songs/1440857799",
+          "attributes": {
+            "name": "테스트 곡",
+            "artistName": "테스트 아티스트",
+            "albumName": "테스트 앨범",
+            "durationInMillis": 245000,
+            "releaseDate": "2025-04-11",
+            "isrc": "KRA382500001",
+            "genreNames": ["K-Pop", "Music"],
+            "url": "https://music.apple.com/kr/album/test/1440857781?i=1440857799",
+            "artwork": { "url": "https://is1-ssl.mzstatic.com/image/thumb/test/{w}x{h}bb.jpg", "bgColor": "2b2d42" },
+            "previews": [ { "url": "https://audio-ssl.itunes.apple.com/test/preview.m4a" } ],
+            "playParams": { "id": "1440857799", "kind": "song" }
+          }
+        },
+        {
+          "id": "1440857800",
+          "type": "songs",
+          "href": "/v1/catalog/kr/songs/1440857800",
+          "attributes": {
+            "name": "판매 중지 곡",
+            "artistName": "테스트 아티스트",
+            "albumName": "테스트 앨범",
+            "releaseDate": "1999",
+            "genreNames": ["Rock"],
+            "previews": []
+          }
+        }
+      ]
+    }
+  },
+  "meta": { "results": { "order": ["songs"], "rawOrder": ["songs"] } }
+}

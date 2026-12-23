@@ -1,0 +1,70 @@
+{
+  "results": {
+    "songs": {
+      "href": "/v1/catalog/kr/search?limit=5&term=test&types=songs,albums,artists",
+      "next": "/v1/catalog/kr/search?offset=5&term=test&types=songs",
+      "data": [
+        {
+          "id": "1440857799",
+          "type": "songs",
+          "attributes": {
+            "name": "테스트 곡",
+            "artistName": "테스트 아티스트",
+            "albumName": "테스트 앨범",
+            "releaseDate": "2025-04-11",
+            "genreNames": ["K-Pop", "Music"],
+            "previews": [ { "url": "https://audio-ssl.itunes.apple.com/test/preview.m4a" } ],
+            "playParams": { "id": "1440857799", "kind": "song" }
+          }
+        }
+      ]
+    },
+    "albums": {
+      "href": "/v1/catalog/kr/search?limit=5&term=test&types=albums",
+      "data": [
+        {
+          "id": "1440857781",
+          "type": "albums",
+          "href": "/v1/catalog/kr/albums/1440857781",
+          "attributes": {
+            "name": "테스트 앨범",
+            "artistName": "테스트 아티스트",
+            "releaseDate": "2025-04",
+            "trackCount": 10,
+            "isSingle": true,
+            "genreNames": ["K-Pop", "Music"],
+            "url": "https://music.apple.com/kr/album/test/1440857781",
+            "artwork": { "url": "https://is1-ssl.mzstatic.com/image/thumb/album/{w}x{h}bb.jpg", "bgColor": "2b2d42" }
+          }
+        }
+      ]
+    },
+    "artists": {
+      "href": "/v1/catalog/kr/search?limit=5&term=test&types=artists",
+      "data": [
+        {
+          "id": "159260351",
+          "type": "artists",
+          "href": "/v1/catalog/kr/artists/159260351",
+          "attributes": {
+            "name": "테스트 아티스트",
+            "genreNames": ["K-Pop"],
+            "url": "https://music.apple.com/kr/artist/test/159260351",
+            "artwork": { "url": "https://is1-ssl.mzstatic.com/image/thumb/artist/{w}x{h}bb.jpg", "width": 2400, "height": 2400 }
+          }
+        },
+        {
+          "id": "159260352",
+          "type": "artists",
+          "href": "/v1/catalog/kr/artists/159260352",
+          "attributes": {
+            "name": "이미지 없는 아티스트",
+            "genreNames": ["Indie"],
+            "url": "https://music.apple.com/kr/artist/test/159260352"
+          }
+        }
+      ]
+    }
+  },
+  "meta": { "results": { "order": ["artists", "songs", "albums"] } }
+}

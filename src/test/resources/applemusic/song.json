@@ -1,0 +1,86 @@
+{
+  "data": [
+    {
+      "id": "1440857799",
+      "type": "songs",
+      "href": "/v1/catalog/kr/songs/1440857799",
+      "attributes": {
+        "name": "테스트 곡",
+        "artistName": "테스트 아티스트 (feat. 참여 아티스트)",
+        "albumName": "테스트 앨범",
+        "durationInMillis": 245000,
+        "releaseDate": "2025-04-11",
+        "isrc": "KRA382500001",
+        "composerName": "테스트 작곡가",
+        "discNumber": 1,
+        "trackNumber": 3,
+        "genreNames": ["K-Pop", "Music"],
+        "url": "https://music.apple.com/kr/album/test/1440857781?i=1440857799",
+        "hasLyrics": true,
+        "audioLocale": "ko",
+        "artwork": {
+          "url": "https://is1-ssl.mzstatic.com/image/thumb/test/{w}x{h}bb.jpg",
+          "width": 3000,
+          "height": 3000,
+          "bgColor": "2b2d42",
+          "textColor1": "ffffff"
+        },
+        "previews": [
+          { "url": "https://audio-ssl.itunes.apple.com/test/preview.m4a" }
+        ],
+        "playParams": { "id": "1440857799", "kind": "song" }
+      },
+      "relationships": {
+        "albums": {
+          "href": "/v1/catalog/kr/songs/1440857799/albums",
+          "data": [
+            {
+              "id": "1440857781",
+              "type": "albums",
+              "href": "/v1/catalog/kr/albums/1440857781",
+              "attributes": {
+                "name": "테스트 앨범",
+                "artistName": "테스트 아티스트",
+                "releaseDate": "2025-04-11",
+                "recordLabel": "테스트 레이블",
+                "copyright": "℗ 2025 테스트 레이블",
+                "upc": "8800000000001",
+                "trackCount": 10,
+                "isSingle": false,
+                "isComplete": true,
+                "genreNames": ["K-Pop", "Music"],
+                "url": "https://music.apple.com/kr/album/test/1440857781",
+                "artwork": {
+                  "url": "https://is1-ssl.mzstatic.com/image/thumb/test/{w}x{h}bb.jpg",
+                  "width": 3000,
+                  "height": 3000,
+                  "bgColor": "2b2d42"
+                }
+              }
+            }
+          ]
+        },
+        "artists": {
+          "href": "/v1/catalog/kr/songs/1440857799/artists",
+          "data": [
+            {
+              "id": "159260351",
+              "type": "artists",
+              "href": "/v1/catalog/kr/artists/159260351",
+              "attributes": {
+                "name": "테스트 아티스트",
+                "genreNames": ["K-Pop"],
+                "url": "https://music.apple.com/kr/artist/test/159260351"
+              }
+            },
+            {
+              "id": "159260352",
+              "type": "artists",
+              "href": "/v1/catalog/kr/artists/159260352"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -37,3 +37,8 @@ out/
 .vscode/
 
 .env
+
+### Key ###
+*.p8
+### 배포 백업 ###
+backups/

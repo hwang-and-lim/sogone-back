@@ -14,3 +14,89 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${GOOGLE_SMTP_USERNAME}
+    password: ${GOOGLE_SMTP_PASSWORD}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+
+jwt:
+  secret-key: ${JWT_SECRET}
+  access-expiration: 30m
+  refresh-expiration: 30d
+  cookie:
+    name: refreshToken
+    path: /api/auth
+    secure: true
+    same-site: Strict
+apple:
+  music:
+    team-id: ${APPLE_MUSIC_TEAM_ID}
+    key-id: ${APPLE_MUSIC_KEY_ID}
+    private-key: ${APPLE_MUSIC_PRIVATE_KEY}
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+oauth:
+  kakao:
+    app-id: ${KAKAO_APP_ID}
+    rest-api-key: ${KAKAO_REST_API_KEY}
+    client-secret: ${KAKAO_CLIENT_SECRET}
+    redirect-uris: ${KAKAO_REDIRECT_URIS:${KAKAO_REDIRECT_URI}}   # 쉼표로 여러 개, 첫 번째가 기본값
+  google:
+    client-ids: ${GOOGLE_CLIENT_IDS}
+  apple:
+    client-ids: ${APPLE_CLIENT_IDS}
+
+# 푸시 발송. 값이 비어 있으면 실제로 보내지 않고 로그만 남긴다 (로컬·테스트)
+push:
+  fcm:
+    project-id: ${FCM_PROJECT_ID:}
+    service-account: ${FCM_SERVICE_ACCOUNT:}   # 서비스 계정 JSON을 Base64로
+  apns:
+    team-id: ${APNS_TEAM_ID:}
+    key-id: ${APNS_KEY_ID:}
+    bundle-id: ${APNS_BUNDLE_ID:}
+    private-key: ${APNS_PRIVATE_KEY:}          # .p8 내용을 Base64로
+    sandbox: ${APNS_SANDBOX:true}
+
+# 취향 프로필·비슷한 곡 배치 (매일 새벽). CF는 평가가 충분히 쌓인 뒤 켠다
+taste:
+  batch-cron: ${TASTE_BATCH_CRON:0 0 4 * * *}
+  cf-enabled: ${TASTE_CF_ENABLED:false}
+  cf-min-total-ratings: ${TASTE_CF_MIN_TOTAL_RATINGS:1000}
+  cf-min-common-users: ${TASTE_CF_MIN_COMMON_USERS:3}
+
+# 추천 후보(새벽, 취향 배치 뒤)·오늘의 추천(자정) 배치
+recommendation:
+  candidate-cron: ${RECOMMENDATION_CANDIDATE_CRON:0 30 4 * * *}
+  daily-cron: ${RECOMMENDATION_DAILY_CRON:0 0 0 * * *}
+
+# 기간이 지난 이용 제한 해제 (매시간)
+admin:
+  sanction-expiry-cron: ${ADMIN_SANCTION_EXPIRY_CRON:0 0 * * * *}
+
+# Swagger (OpenAPI) 문서: /swagger-ui/index.html, /v3/api-docs. 운영에서는 SWAGGER_ENABLED=false
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    tags-sorter: alpha
+    operations-sorter: method
+    persist-authorization: true
+  default-produces-media-type: application/json

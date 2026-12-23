@@ -1,0 +1,7 @@
+package org.example.sogone.admin.audit;
+
+/** 운영자 작업 기록 action (API 문서 16장 표) */
+public enum AuditAction {
+	REPORT_RESOLVE, REPORT_DISMISS, SANCTION_APPLY, SANCTION_LIFT, ROLE_CHANGE, FORCE_LOGOUT,
+	TAG_PROMOTE, TAG_MERGE, TAG_UNMERGE, TAG_HIDE, TRACK_ERROR_RESOLVE, ONBOARDING_ARTIST_UPDATE
+}
