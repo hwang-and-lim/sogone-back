@@ -22,7 +22,7 @@ class GoogleLoginClientTest {
 	@Test
 	void ID_token을_SocialUserInfo로_변환한다() {
 		SocialUserInfo info = client.getUserInfo(
-			new SocialLoginRequestDTO("token", null, "요청닉네임", Platform.IOS));
+			new SocialLoginRequestDTO("token", null, null, "요청닉네임", Platform.IOS));
 
 		assertThat(info.provider()).isEqualTo(Provider.GOOGLE);
 		assertThat(info.providerUserId()).isEqualTo("google-sub");

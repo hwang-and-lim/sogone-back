@@ -32,7 +32,7 @@ class AppleLoginClientTest {
 
 	@Test
 	void identity_token을_SocialUserInfo로_변환한다() {
-		SocialUserInfo info = client.getUserInfo(new SocialLoginRequestDTO("token", null, "동영", Platform.IOS));
+		SocialUserInfo info = client.getUserInfo(new SocialLoginRequestDTO("token", null, null, "동영", Platform.IOS));
 
 		assertThat(info.provider()).isEqualTo(Provider.APPLE);
 		assertThat(info.providerUserId()).isEqualTo("001234.apple-sub");
@@ -43,7 +43,7 @@ class AppleLoginClientTest {
 
 	@Test
 	void 검증에_실패한_토큰은_INVALID_SOCIAL_TOKEN() {
-		assertThatThrownBy(() -> client.getUserInfo(new SocialLoginRequestDTO("invalid", null, null, Platform.IOS)))
+		assertThatThrownBy(() -> client.getUserInfo(new SocialLoginRequestDTO("invalid", null, null, null, Platform.IOS)))
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode").isEqualTo(ErrorCode.INVALID_SOCIAL_TOKEN);
 	}

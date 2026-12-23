@@ -29,7 +29,7 @@ class SocialAuthIntegrationTest extends IntegrationTestSupport {
 
 	private static final Map<String, SocialUserInfo> FAKE_USERS = new ConcurrentHashMap<>();
 	private static final OAuthProperties FAKE_PROPERTIES = new OAuthProperties(
-		new OAuthProperties.Kakao(1L, "", "", ""),
+		new OAuthProperties.Kakao(1L, "", "", List.of("http://localhost:3000/callback")),
 		new OAuthProperties.Google(List.of("fake")),
 		new OAuthProperties.Apple(List.of("fake")));
 
