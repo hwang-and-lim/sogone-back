@@ -1,6 +1,6 @@
 # 운영(미니 PC) 배포용
 # 실행: docker compose -f docker-compose.prod.yaml up -d --build
-# HTTPS는 호스트의 Nginx + Certbot이 처리하고 127.0.0.1:8080으로 프록시한다 (deploy/nginx/sogone.conf).
+# 외부 요청은 Cloudflare Tunnel → 호스트 Nginx → 127.0.0.1:8080 순서로 들어온다 (deploy/nginx/sogone.conf).
 # DB·Redis는 밖으로 포트를 열지 않는다.
 name: sogone
 
