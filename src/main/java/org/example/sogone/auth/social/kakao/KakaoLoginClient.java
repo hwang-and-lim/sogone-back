@@ -1,6 +1,7 @@
 package org.example.sogone.auth.social.kakao;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.function.Supplier;
 
 import org.example.sogone.auth.dto.SocialLoginRequestDTO;
@@ -46,20 +47,34 @@ public class KakaoLoginClient implements SocialLoginClient {
 	@Override
 	public SocialUserInfo getUserInfo(SocialLoginRequestDTO request) {
 		String accessToken = (request.code() != null && !request.code().isBlank())
-			? exchangeCode(request.code())
+			? exchangeCode(request.code(), resolveRedirectUri(request.redirectUri()))
 			: request.token();
 
 		verifyAppId(accessToken);
 		return fetchUser(accessToken).toSocialUserInfo();
 	}
 
+	// 카카오는 code를 받을 때와 같은 주소를 요구한다. 허용 목록에 정확히 있는 주소만 쓴다
+	private String resolveRedirectUri(String requested) {
+		List<String> allowed = props.redirectUris();
+		if (requested == null || requested.isBlank()) {
+			return allowed.getFirst();
+		}
+
+		if (!allowed.contains(requested)) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}
+
+		return requested;
+	}
+
 	// 웹: 인가 코드 -> access token
-	private String exchangeCode(String code) {
+	private String exchangeCode(String code, String redirectUri) {
 		MultiValueMap<String, String> from = new LinkedMultiValueMap<>();
 		from.add("grant_type", "authorization_code");
 		from.add("client_id", props.restApiKey());
 		from.add("client_secret", props.clientSecret());
-		from.add("redirect_uri", props.redirectUri());
+		from.add("redirect_uri", redirectUri);
 		from.add("code", code);
 
 		KakaoResponse.KakaoTokenResponse response = call(() -> authClient.post().uri("/oauth/token")
