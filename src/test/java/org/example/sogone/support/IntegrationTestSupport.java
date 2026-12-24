@@ -36,6 +36,7 @@ import tools.jackson.databind.ObjectMapper;
 	"springdoc.swagger-ui.enabled=true",
 	"spring.mail.username=test@sogone.com",
 	"spring.mail.password=test",
+	"spring.data.redis.port=6379",   // 실제 접속 정보는 Testcontainers가 넣는다. .env가 없는 CI에서 숫자 변환 오류를 막는 값
 	"spring.data.redis.password=",
 	"apple.music.team-id=TESTTEAM00",
 	"apple.music.key-id=TESTKEY000",

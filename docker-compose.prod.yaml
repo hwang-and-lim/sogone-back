@@ -1,11 +1,14 @@
 # 운영(미니 PC) 배포용
-# 실행: docker compose -f docker-compose.prod.yaml up -d --build
-# 외부 요청은 Cloudflare Tunnel → 호스트 Nginx → 127.0.0.1:8080 순서로 들어온다 (deploy/nginx/sogone.conf).
+# 배포: main에 머지하면 GitHub Actions가 deploy/deploy.sh를 실행한다.
+# 직접 실행: docker compose -f docker-compose.prod.yaml up -d (서버에서 빌드하려면 --build)
+# 외부 요청은 Cloudflare Tunnel → 127.0.0.1:8080 순서로 들어온다.
 # DB·Redis는 밖으로 포트를 열지 않는다.
 name: sogone
 
 services:
   sogone-backend:
+    image: sogone-backend:current   # deploy.sh가 새 이미지에 붙이는 이름
+    pull_policy: never
     build: .
     env_file:
       - .env
@@ -16,7 +19,7 @@ services:
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
       JAVA_TOOL_OPTIONS: ${JAVA_OPTS:--Xmx1g}
     ports:
-      - 127.0.0.1:8080:8080   # 미니 PC 안에서만 (Nginx·점검용)
+      - 127.0.0.1:8080:8080   # 미니 PC 안에서만 (Tunnel·점검용)
     depends_on:
       postgres:
         condition: service_healthy
