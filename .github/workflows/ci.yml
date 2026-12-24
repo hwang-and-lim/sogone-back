@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [ develop, main ]
+  push:
+    branches: [ develop ]   # Gradle 캐시는 기본 브랜치에서 실행될 때만 저장된다
+  workflow_call:   # 배포(deploy.yml)에서도 같은 테스트를 쓴다
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: 전체 테스트
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: liberica
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # DB와 Redis는 Testcontainers가 띄운다
+      - run: ./gradlew test --no-daemon
