@@ -1,10 +1,9 @@
 package org.example.sogone;
 
+import org.example.sogone.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class SogoneApplicationTests {
+class SogoneApplicationTests extends IntegrationTestSupport {
 
 	@Test
 	void contextLoads() {
