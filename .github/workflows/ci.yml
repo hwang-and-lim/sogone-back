@@ -3,6 +3,8 @@ name: CI
 on:
   pull_request:
     branches: [ develop, main ]
+  push:
+    branches: [ develop ]   # Gradle 캐시는 기본 브랜치에서 실행될 때만 저장된다
   workflow_call:   # 배포(deploy.yml)에서도 같은 테스트를 쓴다
 
 permissions:
