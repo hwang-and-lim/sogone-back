@@ -20,6 +20,8 @@ public class IpRateLimitConfig implements WebMvcConfigurer {
 		limit(registry, "social", properties.social(), "/api/auth/social/*");
 		limit(registry, "send-code", properties.sendCode(), "/api/auth/email/send-code");
 		limit(registry, "verify-code", properties.verifyCode(), "/api/auth/email/verify");
+		limit(registry, "password-forgot", properties.sendCode(), "/api/auth/password/forgot");
+		limit(registry, "password-confirm", properties.verifyCode(), "/api/auth/password/forgot/confirm");
 		limit(registry, "search", properties.search(), "/api/search");
 	}
 

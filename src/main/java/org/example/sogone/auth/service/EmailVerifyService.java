@@ -1,11 +1,9 @@
 package org.example.sogone.auth.service;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.time.Duration;
 
 import org.apache.commons.validator.routines.EmailValidator;
+import org.example.sogone.auth.component.VerificationCodeMailer;
 import org.example.sogone.auth.dto.EmailSendRequestDTO;
 import org.example.sogone.auth.dto.EmailVerifyCodeRequestDTO;
 import org.example.sogone.auth.entity.type.Provider;
@@ -14,22 +12,14 @@ import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.redis.RedisSingleDataService;
 import org.example.sogone.util.EmailNormalizer;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class EmailVerifyService {
-	private final JavaMailSender javaMailSender;
+	private final VerificationCodeMailer mailer;
 	private final RedisSingleDataService redisSingleDataService;
 	private final UserAuthProviderRepository authProviderRepository;
 
@@ -41,9 +31,6 @@ public class EmailVerifyService {
 	private final static String EMAIL_VERIFY_SEND_COUNT = "email-verify:send-count:";
 	private final static String EMAIL_VERIFIED = "email-verify:verified:";
 	private final static String EMAIL_VERIFIED_VALUE = "1";
-
-	@Value("${spring.mail.username}")
-	private String serviceName;
 
 	public void joinEmail(EmailSendRequestDTO request) {
 		String email = EmailNormalizer.normalizeEmail(request.email());
@@ -59,7 +46,7 @@ public class EmailVerifyService {
 		String sendCountKey = EMAIL_VERIFY_SEND_COUNT + email;
 		checkAndIncreaseAttempts(sendCountKey, TTL_1_HOURS);
 
-		String authCode = makeRandomNum();
+		String authCode = mailer.newCode();
 
 		try {
 			String attemptsKey = EMAIL_VERIFY_ATTEMPTS + email;
@@ -70,9 +57,7 @@ public class EmailVerifyService {
 			throw new IllegalStateException("Redis 작업 중 오류가 발생했습니다.");
 		}
 
-		String title = "[소곤] 이메일 인증 코드";
-		String content = buildContent(authCode);
-		mailSend(serviceName, email, title, content, authCode);
+		mailer.send(email, "이메일 인증 코드", authCode, TTL_10_MINUTES);
 	}
 
 	public void verifyEmailCode(EmailVerifyCodeRequestDTO request) {
@@ -111,45 +96,6 @@ public class EmailVerifyService {
 		}
 
 		redisSingleDataService.deleteSingleData(key);
-	}
-
-	// 랜덤 인증번호 생성
-	private String makeRandomNum() {
-		SecureRandom random = new SecureRandom();
-		StringBuffer randomNumber = new StringBuffer();
-		for (int i = 0; i < 6; i++) {
-			randomNumber.append(Integer.toString(random.nextInt(10)));
-		}
-
-		return randomNumber.toString();
-	}
-
-	private void mailSend(String setFrom, String toMail, String title, String content, String code) {
-		MimeMessage message = javaMailSender.createMimeMessage();
-		try {
-			MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.toString());
-			helper.setFrom(setFrom);
-			helper.setTo(toMail);
-			helper.setSubject(title);
-			helper.setText(content, true);
-
-			javaMailSender.send(message);
-		} catch (MessagingException e) {
-			throw new IllegalStateException("메일 전송에 실패했습니다.");
-		}
-	}
-
-	private String buildContent(String code) {
-		try {
-			String template = new ClassPathResource("templates/mail/verification-code.html")
-				.getContentAsString(StandardCharsets.UTF_8);
-
-			return template.replace("{{code}}", code)
-				.replace("{{ttl}}", String.valueOf(TTL_10_MINUTES.toMinutes()));
-		} catch (IOException e) {
-			log.error(e.getMessage());
-			throw new IllegalStateException("메일 템플릿을 읽을 수 없습니다.");
-		}
 	}
 
 	private void checkAndIncreaseAttempts(String key, Duration ttl) {

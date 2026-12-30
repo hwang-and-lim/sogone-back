@@ -5,12 +5,14 @@ import org.example.sogone.auth.dto.AuthResponse;
 import org.example.sogone.auth.dto.EmailSendRequestDTO;
 import org.example.sogone.auth.dto.EmailVerifyCodeRequestDTO;
 import org.example.sogone.auth.dto.LoginRequestDTO;
+import org.example.sogone.auth.dto.PasswordForgotConfirmRequestDTO;
 import org.example.sogone.auth.dto.PasswordRequestDTO;
 import org.example.sogone.auth.dto.RefreshTokenRequestDTO;
 import org.example.sogone.auth.dto.SignupRequestDTO;
 import org.example.sogone.auth.dto.TokenPair;
 import org.example.sogone.auth.service.AuthService;
 import org.example.sogone.auth.service.EmailVerifyService;
+import org.example.sogone.auth.service.PasswordForgotService;
 import org.example.sogone.global.common.ApiResponse;
 import org.example.sogone.security.jwt.RefreshTokenCookieManager;
 import org.example.sogone.user.service.UserService;
@@ -41,6 +43,7 @@ public class AuthController {
 	private final RefreshTokenCookieManager cookieManager;
 	private final AuthResponseFactory authResponseFactory;
 	private final EmailVerifyService emailVerifyService;
+	private final PasswordForgotService passwordForgotService;
 	private final UserService userService;
 
 	@Operation(summary = "이메일 가입")
@@ -110,6 +113,24 @@ public class AuthController {
 		@RequestBody @Valid EmailVerifyCodeRequestDTO request
 	) {
 		emailVerifyService.verifyEmailCode(request);
+
+		return ResponseEntity.ok().body(ApiResponse.ok(null));
+	}
+
+	@Operation(summary = "비밀번호 찾기: 재설정 코드 보내기")
+	@PostMapping("/password/forgot")
+	public ResponseEntity<ApiResponse<Void>> forgotPassword(@RequestBody @Valid EmailSendRequestDTO request) {
+		passwordForgotService.sendCode(request);
+
+		return ResponseEntity.ok().body(ApiResponse.ok(null));
+	}
+
+	@Operation(summary = "비밀번호 찾기: 코드 확인 후 새 비밀번호로 변경")
+	@PostMapping("/password/forgot/confirm")
+	public ResponseEntity<ApiResponse<Void>> confirmForgotPassword(
+		@RequestBody @Valid PasswordForgotConfirmRequestDTO request
+	) {
+		passwordForgotService.confirm(request);
 
 		return ResponseEntity.ok().body(ApiResponse.ok(null));
 	}
