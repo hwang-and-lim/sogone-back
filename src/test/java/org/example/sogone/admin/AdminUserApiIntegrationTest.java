@@ -171,7 +171,7 @@ class AdminUserApiIntegrationTest extends IntegrationTestSupport {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.role").value("ADMIN"));
 		assertThat(jdbcTemplate.queryForObject("SELECT role FROM users WHERE id = ?", String.class, user.id()))
-			.isEqualTo("ROLE_ADMIN");
+			.isEqualTo("ADMIN");
 		assertThat(jdbcTemplate.queryForObject("""
 			SELECT before_value->>'role' || '>' || (after_value->>'role') FROM admin_audit_logs
 			WHERE action = 'ROLE_CHANGE' AND target_id = ?""", String.class, user.id())).isEqualTo("USER>ADMIN");
@@ -183,6 +183,27 @@ class AdminUserApiIntegrationTest extends IntegrationTestSupport {
 		as(admin, put("/api/admin/users/{id}/role", user.id()).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"role\":\"OWNER\"}"))
 			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void 권한을_바꾼_사용자는_다시_로그인하면_바뀐_권한을_쓴다() throws Exception {
+		changeRole("ADMIN");
+		assertThat(dashboardStatusAfterLogin()).isEqualTo(200);
+
+		changeRole("USER");
+		assertThat(dashboardStatusAfterLogin()).isEqualTo(403);
+	}
+
+	private void changeRole(String role) throws Exception {
+		as(admin, put("/api/admin/users/{id}/role", user.id()).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"role\":\"%s\"}".formatted(role)))
+			.andExpect(status().isOk());
+	}
+
+	private int dashboardStatusAfterLogin() throws Exception {
+		String token = data(login(user.email(), PASSWORD, "IOS").andExpect(status().isOk())).path("accessToken").asString();
+		return mockMvc.perform(get("/api/admin/dashboard").header("Authorization", "Bearer " + token))
+			.andReturn().getResponse().getStatus();
 	}
 
 	@Test

@@ -129,7 +129,7 @@ public abstract class IntegrationTestSupport {
 	/** 관리자 권한 access token (DB 사용자 id와 함께) */
 	protected TestUser newAdmin() throws Exception {
 		TestUser user = newUser();
-		jdbcTemplate.update("UPDATE users SET role = 'ROLE_ADMIN' WHERE id = ?", user.id());
+		jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", user.id());
 		org.example.sogone.user.entity.User admin = org.example.sogone.user.entity.User.builder().nickname("admin").build();
 		org.springframework.test.util.ReflectionTestUtils.setField(admin, "id", user.id());
 		org.springframework.test.util.ReflectionTestUtils.setField(admin, "role",
