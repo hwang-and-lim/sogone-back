@@ -1,7 +1,5 @@
 package org.example.sogone.onboarding.service;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,13 +10,10 @@ import org.example.sogone.external.appleMusic.CatalogArtist;
 import org.example.sogone.external.appleMusic.CatalogSearchType;
 import org.example.sogone.music.service.CatalogEnsureService;
 import org.example.sogone.onboarding.repository.OnboardingRepository;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * 온보딩 아티스트 시드 (장르별 12명).
@@ -30,17 +25,15 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class OnboardingArtistSeeder {
-	private static final String SEED_FILE = "seed/onboarding-artists.json";
-
 	private final OnboardingRepository onboardingRepository;
 	private final AppleMusicClient appleMusicClient;
 	private final CatalogEnsureService catalogEnsureService;
-	private final ObjectMapper objectMapper;
+	private final ArtistSeedReader artistSeedReader;
 
 	/** @return 장르 slug → 이번에 등록한 아티스트 수 (건너뛴 장르는 0) */
 	public Map<String, Integer> seed() {
 		Map<String, Integer> result = new LinkedHashMap<>();
-		readSeed().forEach((slug, names) -> {
+		artistSeedReader.read().forEach((slug, names) -> {
 			Long genreId = onboardingRepository.findGenreIdBySlug(slug);
 			if (genreId == null || onboardingRepository.countArtists(genreId) > 0) {
 				result.put(slug, 0);
@@ -63,14 +56,5 @@ public class OnboardingArtistSeeder {
 			result.put(slug, added);
 		});
 		return result;
-	}
-
-	private Map<String, List<String>> readSeed() {
-		try (InputStream in = new ClassPathResource(SEED_FILE).getInputStream()) {
-			return objectMapper.readValue(in, new TypeReference<LinkedHashMap<String, List<String>>>() {
-			});
-		} catch (IOException e) {
-			throw new IllegalStateException("온보딩 시드 파일을 읽을 수 없습니다: " + SEED_FILE, e);
-		}
 	}
 }
