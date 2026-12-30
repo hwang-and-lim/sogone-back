@@ -1,6 +1,7 @@
 package org.example.sogone.music.repository;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -42,6 +43,32 @@ public class GenreQueryRepository {
 				""",
 			Map.of("genreId", genreId, "limit", TOP_TAG_LIMIT),
 			(rs, rowNum) -> new TagSummary(rs.getLong("id"), rs.getString("name")));
+	}
+
+	/**
+	 * 활성 장르마다 대표 곡 하나의 앨범 표지 (장르 id → artworkUrl). 하위 장르의 곡도 후보이고, 표지가 없는 장르는 빠진다.
+	 * 이 장르가 대표 장르인 곡을 먼저 골라 여러 장르에 같은 표지가 나오는 일을 줄이고,
+	 * 평가가 적은 초기에도 표지가 나오도록 평가가 없는 곡도 후보로 쓴다
+	 */
+	public Map<Long, String> findArtworkUrls() {
+		Map<Long, String> artworks = new HashMap<>();
+		jdbc.query("""
+			SELECT DISTINCT ON (g.id) g.id, a.artwork_url
+			FROM genres g
+			JOIN genres member ON (member.id = g.id OR member.parent_id = g.id) AND member.is_active
+			JOIN track_genres tg ON tg.genre_id = member.id
+			JOIN tracks t ON t.id = tg.track_id AND t.available
+			JOIN albums a ON a.id = t.album_id AND a.artwork_url <> ''
+			LEFT JOIN track_stats s ON s.track_id = t.id
+			LEFT JOIN track_weekly_stats w
+			       ON w.track_id = t.id AND w.week_start = date_trunc('week', now())::date
+			WHERE g.is_active
+			ORDER BY g.id, tg.is_primary DESC, COALESCE(w.rating_count, 0) DESC, COALESCE(s.rating_count, 0) DESC,
+			         t.id DESC
+			""", rs -> {
+			artworks.put(rs.getLong("id"), rs.getString("artwork_url"));
+		});
+		return artworks;
 	}
 
 	public boolean isFavoriteGenre(Long userId, Long genreId) {
