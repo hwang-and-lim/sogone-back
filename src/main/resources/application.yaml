@@ -50,6 +50,13 @@ apple:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  # IP당 요청 제한. 통신사 망에서는 여러 사용자가 IP 하나를 함께 쓰므로 넉넉하게 둔다
+  ip-rate-limit:
+    login: { max: 30, window: 10m }
+    social: { max: 30, window: 10m }
+    send-code: { max: 20, window: 1h }
+    verify-code: { max: 30, window: 10m }
+    search: { max: 120, window: 1m }
 
 oauth:
   kakao:
