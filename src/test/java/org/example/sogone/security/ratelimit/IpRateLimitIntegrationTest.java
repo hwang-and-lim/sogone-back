@@ -49,6 +49,8 @@ class IpRateLimitIntegrationTest extends IntegrationTestSupport {
 		"social, POST, /api/auth/social/kakao",
 		"send-code, POST, /api/auth/email/send-code",
 		"verify-code, POST, /api/auth/email/verify",
+		"password-forgot, POST, /api/auth/password/forgot",
+		"password-confirm, POST, /api/auth/password/forgot/confirm",
 		"search, GET, /api/search"
 	})
 	@DisplayName("한도까지는 통과하고, 넘으면 429와 Retry-After를 준다. 다른 IP는 영향이 없다")
