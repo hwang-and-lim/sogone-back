@@ -46,7 +46,7 @@ public class MeQueryRepository {
 				rs.getString("nickname"),
 				rs.getString("bio"),
 				rs.getString("profile_image_url"),
-				rs.getString("role").replaceFirst("^ROLE_", ""),
+				rs.getString("role"),
 				rs.getString("status"),
 				toInstant(rs.getTimestamp("restricted_until")),
 				rs.getTimestamp("onboarded_at") != null,
