@@ -44,7 +44,8 @@ public class GenreService {
 			}
 		}
 		// 부모가 비활성이면 그 자식들은 트리에 붙을 곳이 없어 나오지 않는다
-		return roots.stream().map(root -> toNode(root, childrenByParent)).toList();
+		Map<Long, String> artworks = genreQueryRepository.findArtworkUrls();
+		return roots.stream().map(root -> toNode(root, childrenByParent, artworks)).toList();
 	}
 
 	public GenreDetailResponse getGenre(String slug, Long userId) {
@@ -84,10 +85,10 @@ public class GenreService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.GENRE_NOT_FOUND));
 	}
 
-	private GenreNode toNode(Genre genre, Map<Long, List<Genre>> childrenByParent) {
+	private GenreNode toNode(Genre genre, Map<Long, List<Genre>> childrenByParent, Map<Long, String> artworks) {
 		List<GenreNode> children = childrenByParent.getOrDefault(genre.getId(), List.of()).stream()
-			.map(child -> toNode(child, childrenByParent))
+			.map(child -> toNode(child, childrenByParent, artworks))
 			.toList();
-		return new GenreNode(genre.getId(), genre.getName(), genre.getSlug(), children);
+		return new GenreNode(genre.getId(), genre.getName(), genre.getSlug(), artworks.get(genre.getId()), children);
 	}
 }
