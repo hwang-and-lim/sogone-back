@@ -49,6 +49,12 @@ import tools.jackson.databind.ObjectMapper;
 	// 테스트는 같은 사용자로 글·댓글을 여러 개 쓰므로 도배 방지 한도를 크게 둔다 (한도 동작은 카운터를 채워 확인)
 	"community.rate-limit.post-max=1000",
 	"community.rate-limit.comment-max=1000",
+	// 모든 테스트가 같은 IP(127.0.0.1)로 요청하므로 IP당 한도도 크게 둔다
+	"app.ip-rate-limit.login.max=100000",
+	"app.ip-rate-limit.social.max=100000",
+	"app.ip-rate-limit.send-code.max=100000",
+	"app.ip-rate-limit.verify-code.max=100000",
+	"app.ip-rate-limit.search.max=100000",
 	// 테스트 전용으로 생성한 EC P-256 키 (Apple 키 아님). 실제 Apple 호출에는 쓸 수 없다
 	"apple.music.private-key=LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ1dlWGwvSXMybk9LUTA3N1QKUHVJTUEyaVkzcDcwL1BzV3AyQkRlcWpTYmtPaFJBTkNBQVROYlF5SHU2aHA2aGtBYU1aaVlrM3lqVzI5eVpyWQpTZzluNXlHS1l0MlBCVFBIUHk1QUYweHFTRHJ3L0pxamxEN2tnN3pFWTVONitaWkVHdGhFZXVMNgotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg=="
 })
