@@ -141,16 +141,16 @@ public class AdminUserRepository {
 		return count == null ? 0 : count;
 	}
 
-	/** @return 바꾸기 전 role (ROLE_ 빼고). 탈퇴한 사용자면 empty */
+	/** @return 바꾸기 전 role. 탈퇴한 사용자면 empty */
 	public Optional<String> lockRole(Long userId) {
 		return jdbc.queryForList("""
 				SELECT role FROM users WHERE id = :id AND status <> 'DELETED' AND deleted_at IS NULL FOR UPDATE
-				""", Map.of("id", userId), String.class).stream().findFirst().map(AdminUserRepository::stripRole);
+				""", Map.of("id", userId), String.class).stream().findFirst();
 	}
 
 	public void updateRole(Long userId, String role) {
 		jdbc.update("UPDATE users SET role = :role, updated_at = now() WHERE id = :id",
-			Map.of("id", userId, "role", "ROLE_" + role));
+			Map.of("id", userId, "role", role));
 	}
 
 	public boolean exists(Long userId) {
@@ -168,12 +168,8 @@ public class AdminUserRepository {
 
 	private Row row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
 		return new Row(rs.getLong("id"), rs.getString("nickname"), rs.getString("email"), rs.getString("status"),
-			stripRole(rs.getString("role")), rs.getTimestamp("created_at").toInstant(),
+			rs.getString("role"), rs.getTimestamp("created_at").toInstant(),
 			instant(rs.getTimestamp("last_active_at")));
-	}
-
-	private static String stripRole(String role) {
-		return role != null && role.startsWith("ROLE_") ? role.substring(5) : role;
 	}
 
 	private static Instant instant(Timestamp timestamp) {
