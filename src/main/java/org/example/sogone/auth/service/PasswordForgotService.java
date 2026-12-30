@@ -15,6 +15,7 @@ import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.redis.FixedWindowRateLimiter;
 import org.example.sogone.redis.RedisSingleDataService;
+import org.example.sogone.security.ratelimit.PasswordAttemptLimiter;
 import org.example.sogone.util.EmailNormalizer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,7 @@ public class PasswordForgotService {
 	private final FixedWindowRateLimiter rateLimiter;
 	private final VerificationCodeMailer mailer;
 	private final PasswordEncoder passwordEncoder;
+	private final PasswordAttemptLimiter passwordAttemptLimiter;
 
 	public void sendCode(EmailSendRequestDTO request) {
 		String email = normalize(request.email());
@@ -69,7 +71,7 @@ public class PasswordForgotService {
 		redis.deleteSingleData(CODE + email);
 
 		local.changePassword(passwordEncoder.encode(request.newPassword()));
-		local.recordLoginSuccess();   // 본인 확인을 마쳤으므로 로그인 잠금도 푼다
+		passwordAttemptLimiter.reset(local.getId());   // 본인 확인을 마쳤으므로 로그인 제한도 푼다
 		userSessionRepository.deleteAllByUserId(local.getUser().getId());
 	}
 

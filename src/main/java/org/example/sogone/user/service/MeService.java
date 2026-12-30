@@ -1,6 +1,5 @@
 package org.example.sogone.user.service;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -11,6 +10,7 @@ import org.example.sogone.auth.repository.UserAuthProviderRepository;
 import org.example.sogone.auth.repository.UserSessionRepository;
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
+import org.example.sogone.security.ratelimit.PasswordAttemptLimiter;
 import org.example.sogone.user.dto.MeResponse;
 import org.example.sogone.user.dto.PasswordChangeRequest;
 import org.example.sogone.user.dto.ProfileUpdateRequest;
@@ -38,6 +38,7 @@ public class MeService {
 	private final UserAuthProviderRepository authProviderRepository;
 	private final UserSessionRepository userSessionRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final WithdrawRepository withdrawRepository;
 	private final AppleAccountUnlinker appleAccountUnlinker;
 
@@ -82,13 +83,12 @@ public class MeService {
 	public void changePassword(Long userId, PasswordChangeRequest request) {
 		UserAuthProvider local = authProviderRepository.findByUserIdAndProvider(userId, Provider.LOCAL)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NO_PASSWORD));
-		if (local.isLocked(Instant.now())) {
-			throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
-		}
+		passwordAttemptLimiter.check(local.getId());
 		if (!passwordEncoder.matches(request.currentPassword(), local.getPasswordHash())) {
 			throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
 		}
 
+		passwordAttemptLimiter.reset(local.getId());
 		local.changePassword(passwordEncoder.encode(request.newPassword()));
 		userSessionRepository.deleteAllByUserId(userId);
 	}
