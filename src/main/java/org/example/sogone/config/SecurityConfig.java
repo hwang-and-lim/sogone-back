@@ -66,6 +66,8 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/error").permitAll()
 				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+				// /api/auth 중 로그인이 필요한 API. 아래 permitAll보다 먼저 있어야 한다
+				.requestMatchers("/api/auth/logout-all", "/api/auth/password/reset").authenticated()
 				.requestMatchers("/api/auth/**").permitAll()
 				// Swagger 문서 (운영에서는 SWAGGER_ENABLED=false로 꺼서 경로 자체가 없음)
 				.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
