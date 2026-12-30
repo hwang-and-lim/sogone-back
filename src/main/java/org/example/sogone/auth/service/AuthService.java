@@ -18,6 +18,7 @@ import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.security.jwt.JwtProperties;
 import org.example.sogone.security.jwt.JwtTokenProvider;
 import org.example.sogone.security.jwt.RefreshTokenGenerator;
+import org.example.sogone.security.ratelimit.PasswordAttemptLimiter;
 import org.example.sogone.user.entity.User;
 import org.example.sogone.user.repository.UserRepository;
 import org.example.sogone.user.service.UserService;
@@ -39,6 +40,7 @@ public class AuthService {
 	private final UserSessionRepository userSessionRepository;
 	private final JwtTokenProvider jwtTokenProvider;
 	private final PasswordEncoder passwordEncoder;
+	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final RefreshTokenGenerator refreshTokenGenerator;
 	private final JwtProperties jwtProperties;
 	private final SessionService sessionService;
@@ -84,7 +86,7 @@ public class AuthService {
 		return linkable;
 	}
 
-	@Transactional(noRollbackFor = BusinessException.class)
+	@Transactional
 	public TokenPair login(LoginRequestDTO request) {
 		String email = EmailNormalizer.normalizeEmail(request.getEmail());
 		UserAuthProvider userAuthProvider = authProviderRepository.findByProviderAndProviderUserId(
@@ -94,18 +96,12 @@ public class AuthService {
 				() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS)
 			);
 
-		Instant now = Instant.now();
-		if (userAuthProvider.isLocked(now)) {
-			throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
-		}
-
+		passwordAttemptLimiter.check(userAuthProvider.getId());
 		if (!passwordEncoder.matches(request.getPassword(), userAuthProvider.getPasswordHash())) {
-			userAuthProvider.recordLoginFailure(now);
-
 			throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
 		}
 
-		userAuthProvider.recordLoginSuccess();
+		passwordAttemptLimiter.reset(userAuthProvider.getId());
 
 		return sessionService.createSession(userAuthProvider.getUser(), request.getPlatform());
 	}
@@ -163,15 +159,12 @@ public class AuthService {
 			() -> new BusinessException(ErrorCode.USER_NOT_FOUND)
 		);
 
-		Instant now = Instant.now();
-		if (user.isLocked(now)) {
-			throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
-		}
-
+		passwordAttemptLimiter.check(user.getId());
 		if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
 			throw new BusinessException(ErrorCode.NO_MATCH_PASSWORD);
 		}
 
+		passwordAttemptLimiter.reset(user.getId());
 		user.changePassword(passwordEncoder.encode(request.newPassword()));
 
 		userSessionRepository.deleteAllByUserId(userId);

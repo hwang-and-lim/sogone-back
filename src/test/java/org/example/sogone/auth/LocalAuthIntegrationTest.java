@@ -1,11 +1,14 @@
 package org.example.sogone.auth;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import org.example.sogone.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 
 class LocalAuthIntegrationTest extends IntegrationTestSupport {
 
@@ -35,6 +38,59 @@ class LocalAuthIntegrationTest extends IntegrationTestSupport {
 		login(email, "wrong-password", "IOS")
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.data.code").value("INVALID_CREDENTIALS"));
+	}
+
+	@Test
+	void 한_IP에서_5회_틀려도_다른_IP에서는_로그인된다() throws Exception {
+		String email = uniqueEmail();
+		signup(email, "IOS");
+		for (int i = 0; i < 5; i++) {
+			loginFrom("203.0.113.1", email, "wrong-password").andExpect(status().isUnauthorized());
+		}
+
+		loginFrom("203.0.113.1", email, PASSWORD).andExpect(jsonPath("$.data.code").value("ACCOUNT_LOCKED"));
+		loginFrom("203.0.113.2", email, PASSWORD).andExpect(status().isOk());
+	}
+
+	@Test
+	void 로그인에_성공하면_틀린_횟수가_초기화된다() throws Exception {
+		String email = uniqueEmail();
+		signup(email, "IOS");
+		for (int round = 0; round < 2; round++) {
+			for (int i = 0; i < 4; i++) {
+				login(email, "wrong-password", "IOS");
+			}
+			login(email, PASSWORD, "IOS").andExpect(status().isOk());
+		}
+	}
+
+	@Test
+	void 비밀번호_변경에서_현재_비밀번호를_5회_틀리면_막힌다() throws Exception {
+		TestUser user = newUser();
+		for (int i = 0; i < 5; i++) {
+			changePassword(user, "/api/me/password", "wrong-password")
+				.andExpect(jsonPath("$.data.code").value("INVALID_CREDENTIALS"));
+		}
+
+		changePassword(user, "/api/me/password", PASSWORD)
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.data.code").value("ACCOUNT_LOCKED"));
+		changePassword(user, "/api/auth/password/reset", PASSWORD)
+			.andExpect(jsonPath("$.data.code").value("ACCOUNT_LOCKED"));
+	}
+
+	private ResultActions loginFrom(String ip, String email, String password) throws Exception {
+		return mockMvc.perform(post("/api/auth/login").header("CF-Connecting-IP", ip)
+			.contentType(MediaType.APPLICATION_JSON).content("""
+				{"email":"%s","password":"%s","platform":"IOS"}
+				""".formatted(email, password)));
+	}
+
+	private ResultActions changePassword(TestUser user, String path, String currentPassword) throws Exception {
+		return mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, user.bearer())
+			.contentType(MediaType.APPLICATION_JSON).content("""
+				{"currentPassword":"%s","newPassword":"new-password-1"}
+				""".formatted(currentPassword)));
 	}
 
 	@Test
