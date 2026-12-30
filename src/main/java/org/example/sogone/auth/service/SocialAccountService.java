@@ -1,13 +1,13 @@
 package org.example.sogone.auth.service;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.Optional;
 
 import org.example.sogone.auth.component.NicknameGenerator;
 import org.example.sogone.auth.dto.TokenPair;
 import org.example.sogone.auth.entity.UserAuthProvider;
 import org.example.sogone.auth.entity.type.Platform;
-import org.example.sogone.auth.entity.type.Provider;
 import org.example.sogone.auth.repository.UserAuthProviderRepository;
 import org.example.sogone.auth.social.SocialUserInfo;
 import org.example.sogone.user.entity.User;
@@ -46,15 +46,21 @@ public class SocialAccountService {
 		return sessionService.createSession(user, platform);
 	}
 
-	// 자동 연결 : 양쪽 이메일이 모두 인증된 경우만
+	/**
+	 * 같은 이메일의 기존 계정 (이메일 가입 포함). 양쪽 이메일이 모두 인증된 경우만 연결한다:
+	 * 인증 안 된 이메일로 먼저 만든 계정에 다른 사람이 연결되는 것을 막는다. 여러 개면 온보딩을 마친 계정 먼저
+	 */
 	private Optional<User> findLinkableUser(SocialUserInfo info) {
 		if (!info.emailVerified() || info.email() == null) {
 			return Optional.empty();
 		}
 
-		return authProviderRepository.findAllByEmail(info.email()).stream()
-			.filter(p -> p.getProvider() != Provider.LOCAL)
+		Optional<User> linkable = authProviderRepository.findAllByEmail(info.email()).stream()
+			.filter(UserAuthProvider::isEmailVerified)
 			.map(UserAuthProvider::getUser)
-			.findFirst();
+			.min(Comparator.comparing(User::isNewUser).thenComparing(User::getId));
+		linkable.ifPresent(User::validateActive);
+
+		return linkable;
 	}
 }

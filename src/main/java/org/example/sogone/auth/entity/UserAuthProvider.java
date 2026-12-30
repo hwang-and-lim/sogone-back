@@ -1,6 +1,5 @@
 package org.example.sogone.auth.entity;
 
-import java.time.Duration;
 import java.time.Instant;
 
 import org.example.sogone.auth.entity.type.Provider;
@@ -38,9 +37,6 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserAuthProvider extends BaseCreatedTimeEntity {
-	private final static int MAX_LOGIN_ATTEMPT = 5;
-	private final static Duration DURATION_LOCKED = Duration.ofHours(1);
-
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -67,12 +63,6 @@ public class UserAuthProvider extends BaseCreatedTimeEntity {
 	@Column(name = "email_verified_at")
 	private Instant emailVerifiedAt;
 
-	@Column(nullable = false, name = "failed_login_count")
-	private int failedLoginCount;
-
-	@Column(name = "locked_until")
-	private Instant lockedUntil;
-
 	@Builder
 	private UserAuthProvider(
 		User user,
@@ -88,7 +78,6 @@ public class UserAuthProvider extends BaseCreatedTimeEntity {
 		this.providerUserId = providerUserId;
 		this.email = email;
 		this.passwordHash = passwordHash;
-		this.failedLoginCount = 0;
 		this.passwordChangedAt = passwordHash != null ? now : null;
 		this.emailVerifiedAt = emailVerifiedAt;
 	}
@@ -108,26 +97,6 @@ public class UserAuthProvider extends BaseCreatedTimeEntity {
 
 	public boolean isEmailVerified() {
 		return emailVerifiedAt != null;
-	}
-
-	public void recordLoginFailure(Instant now) {
-		this.failedLoginCount++;
-		if (failedLoginCount >= MAX_LOGIN_ATTEMPT) {
-			this.failedLoginCount = 0;
-			this.lockedUntil = now.plus(DURATION_LOCKED);
-		}
-	}
-
-	public void recordLoginSuccess() {
-		this.failedLoginCount = 0;
-		this.lockedUntil = null;
-	}
-
-	public boolean isLocked(Instant now) {
-		if (lockedUntil == null)
-			return false;
-
-		return now.isBefore(lockedUntil);
 	}
 
 	public void changePassword(String newPassword) {

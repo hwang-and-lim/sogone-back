@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.example.sogone.external.appleMusic.CatalogAlbum;
@@ -16,6 +18,8 @@ import org.example.sogone.music.service.CatalogUpsertService;
 import org.example.sogone.outbox.OutboxEventTypes;
 import org.example.sogone.outbox.OutboxProcessor;
 import org.example.sogone.outbox.OutboxRepository;
+import org.example.sogone.recommendation.dto.RecSection;
+import org.example.sogone.recommendation.repository.CandidateRepository;
 import org.example.sogone.recommendation.service.CandidateService;
 import org.example.sogone.support.IntegrationTestSupport;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +36,8 @@ import tools.jackson.databind.JsonNode;
  * 테스트마다 고유한 장르·아티스트로 곡을 만들어 다른 테스트의 곡이 후보에 섞이지 않게 한다
  */
 class RecommendationApiIntegrationTest extends IntegrationTestSupport {
+	@Autowired
+	CandidateRepository candidateRepository;
 	@Autowired
 	private CatalogUpsertService catalogUpsertService;
 	@Autowired
@@ -129,9 +135,6 @@ class RecommendationApiIntegrationTest extends IntegrationTestSupport {
 			shownItems += section.path("items").size();
 		}
 		assertThat(impressions).isEqualTo(shownItems);
-		assertThat(jdbcTemplate.queryForObject("""
-			SELECT bool_and(shown_count = 1 AND last_shown_at IS NOT NULL) FROM recommendation_candidates
-			WHERE user_id = ? AND section = 'FOR_YOU'""", Boolean.class, user.id())).isTrue();
 	}
 
 	@Test
@@ -189,18 +192,37 @@ class RecommendationApiIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 반응_없이_3번_보여준_곡은_빠지고_반응이_있으면_다시_나온다() throws Exception {
+	void 여러_번_새로고침해도_곡과_섹션이_줄지_않는다() throws Exception {
 		prepareCandidates();
-		jdbcTemplate.update("""
-			UPDATE recommendation_candidates SET shown_count = 3
-			WHERE user_id = ? AND section = 'FOR_YOU' AND track_id = ?""", user.id(), trackId(b));
 
-		assertThat(appleIds(data(sectionCall(user, "FOR_YOU", 20)))).containsExactly(c);
+		for (int i = 0; i < 6; i++) {
+			JsonNode home = home(user);
+			assertThat(appleIds(section(home, "FOR_YOU"))).containsExactlyInAnyOrder(b, c);
+			// 곡이 모자라면 위 섹션과 겹치는 곡으로 채운다
+			assertThat(appleIds(section(home, "GENRE"))).containsExactlyInAnyOrder(b, c);
+		}
+	}
 
-		jdbcTemplate.update("""
-			INSERT INTO recommendation_impressions (user_id, track_id, section, position, action, action_at)
-			VALUES (?, ?, 'FOR_YOU', 1, 'PREVIEW', now())""", user.id(), trackId(b));
-		assertThat(appleIds(data(sectionCall(user, "FOR_YOU", 20)))).contains(b, c);
+	@Test
+	void 새로고침하면_후보_중에서_랜덤으로_뽑는다() throws Exception {
+		prepareCandidates();
+
+		Set<String> seen = new HashSet<>();
+		for (int i = 0; i < 40 && seen.size() < 2; i++) {
+			seen.addAll(appleIds(data(sectionCall(user, "FOR_YOU", 1))));
+		}
+
+		assertThat(seen).containsExactlyInAnyOrder(b, c);
+	}
+
+	@Test
+	void 다른_섹션에_나온_곡은_뒤로_미룬다() throws Exception {
+		prepareCandidates();
+
+		for (int i = 0; i < 10; i++) {
+			assertThat(candidateRepository.pick(user.id(), RecSection.GENRE, 1, List.of(trackId(b))))
+				.extracting(CandidateRepository.Picked::trackId).containsExactly(trackId(c));
+		}
 	}
 
 	/* ========================= 피드백·반응 ========================= */
