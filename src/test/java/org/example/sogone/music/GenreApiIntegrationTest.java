@@ -56,6 +56,49 @@ class GenreApiIntegrationTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.data[*].slug", not(hasItem(childSlug))));   // 하위 장르는 최상위에 없음
 	}
 
+	@Test
+	void 장르_표지는_이번_주_평가가_가장_많은_곡의_앨범_표지다() throws Exception {
+		givenTracks();   // 이번 주 평가 수: B(5) → C(3) → A(1), C만 하위 장르에도 달림
+		artwork("A", "a.jpg");
+		artwork("B", "b.jpg");
+		artwork("C", "c.jpg");
+
+		expectArtwork(parentSlug, "b.jpg");
+		mockMvc.perform(get("/api/genres"))
+			.andExpect(jsonPath("$.data[?(@.slug == '%s')].children[?(@.slug == '%s')].artworkUrl"
+				.formatted(parentSlug, childSlug), contains("c.jpg")));
+
+		// 이 장르가 대표 장르인 곡이 먼저
+		jdbcTemplate.update("UPDATE track_genres SET is_primary = true WHERE genre_id = ? AND track_id = ?",
+			parentId, trackId("A"));
+		expectArtwork(parentSlug, "a.jpg");
+	}
+
+	@Test
+	void 장르_표지는_표지가_없거나_내려간_곡을_건너뛰고_없으면_null이다() throws Exception {
+		expectArtwork(parentSlug, null);   // 곡이 없는 장르
+
+		givenTracks();
+		expectArtwork(parentSlug, null);   // 곡은 있지만 표지가 없음
+
+		artwork("평가 없음", "unrated.jpg");
+		expectArtwork(parentSlug, "unrated.jpg");   // 평가가 없는 곡이라도 표지가 있으면 사용
+
+		artwork("B", "b.jpg");
+		jdbcTemplate.update("UPDATE tracks SET available = false WHERE id = ?", trackId("B"));
+		expectArtwork(parentSlug, "unrated.jpg");
+	}
+
+	@Test
+	void 상위_장르_표지는_활성_하위_장르의_곡도_쓴다() throws Exception {
+		linkGenre(saveTrack("하위 곡", LocalDate.of(2024, 1, 1)), childId);
+		artwork("하위 곡", "child.jpg");
+		expectArtwork(parentSlug, "child.jpg");
+
+		jdbcTemplate.update("UPDATE genres SET is_active = false WHERE id = ?", childId);
+		expectArtwork(parentSlug, null);
+	}
+
 	/* ========================= 상세 ========================= */
 
 	@Test
@@ -202,6 +245,22 @@ class GenreApiIntegrationTest extends IntegrationTestSupport {
 		return catalogUpsertService.trackUpsert(new CatalogTrack(id, null, title, "가수", "앨범 " + title, 180_000L,
 			releaseDate, null, null, 1, 1, List.of(), null, null, null, null, true, album,
 			List.of(new CatalogArtist("AR" + key, "가수", null, null))));
+	}
+
+	private void expectArtwork(String slug, String expected) throws Exception {
+		mockMvc.perform(get("/api/genres"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data[?(@.slug == '%s')].artworkUrl".formatted(slug), contains(equalTo(expected))));
+	}
+
+	private Long trackId(String title) {
+		return jdbcTemplate.queryForObject("SELECT id FROM tracks WHERE apple_id = ?", Long.class,
+			title.hashCode() + "-" + key);
+	}
+
+	private void artwork(String title, String url) {
+		jdbcTemplate.update("UPDATE albums SET artwork_url = ? WHERE id = (SELECT album_id FROM tracks WHERE id = ?)",
+			url, trackId(title));
 	}
 
 	private Long insertGenre(String name, String slug, Long parent, int sortOrder, boolean active) {
