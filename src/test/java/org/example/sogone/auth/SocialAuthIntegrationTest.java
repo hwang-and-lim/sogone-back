@@ -85,14 +85,42 @@ class SocialAuthIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 같은_이메일이라도_이메일_계정과는_연결하지_않는다() throws Exception {
+	void 같은_이메일로_가입한_계정이_있으면_연결하고_온보딩을_다시_하지_않는다() throws Exception {
 		String email = uniqueEmail();
 		signup(email, "IOS");
+		Long localUserId = userIdOf(Provider.LOCAL, email);
+		jdbcTemplate.update("update users set onboarded_at = now() where id = ?", localUserId);
 
-		socialLogin("kakao", register(Provider.KAKAO, "k-3", email, true, uniqueNickname()))
-			.andExpect(status().isOk());
+		socialLogin("kakao", register(Provider.KAKAO, "k-3", email.toUpperCase(), true, uniqueNickname()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.isNewUser").value(false));
 
-		assertThat(userIdOf(Provider.KAKAO, "k-3")).isNotEqualTo(userIdOf(Provider.LOCAL, email));
+		assertThat(userIdOf(Provider.KAKAO, "k-3")).isEqualTo(localUserId);
+		login(email, PASSWORD, "IOS").andExpect(status().isOk());
+	}
+
+	@Test
+	void 한쪽이라도_이메일이_인증되지_않았으면_연결하지_않는다() throws Exception {
+		String email = uniqueEmail();
+		signup(email, "IOS");
+		socialLogin("kakao", register(Provider.KAKAO, "k-7", email, false, uniqueNickname()));
+		assertThat(userIdOf(Provider.KAKAO, "k-7")).isNotEqualTo(userIdOf(Provider.LOCAL, email));
+
+		String other = uniqueEmail();
+		socialLogin("kakao", register(Provider.KAKAO, "k-8", other, false, uniqueNickname()));
+		socialLogin("google", register(Provider.GOOGLE, "g-8", other, true, uniqueNickname()));
+		assertThat(userIdOf(Provider.GOOGLE, "g-8")).isNotEqualTo(userIdOf(Provider.KAKAO, "k-8"));
+	}
+
+	@Test
+	void 연결할_계정이_이용_제한_중이면_로그인할_수_없다() throws Exception {
+		String email = uniqueEmail();
+		signup(email, "IOS");
+		jdbcTemplate.update("update users set status = 'RESTRICTED' where id = ?", userIdOf(Provider.LOCAL, email));
+
+		socialLogin("kakao", register(Provider.KAKAO, "k-9", email, true, uniqueNickname()))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.data.code").value("USER_RESTRICTED"));
 	}
 
 	@Test
