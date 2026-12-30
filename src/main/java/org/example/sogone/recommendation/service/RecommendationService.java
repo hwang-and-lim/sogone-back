@@ -33,7 +33,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 홈 화면·섹션 새로고침·피드백·반응 기록.
- * 보여 준 곡마다 노출 행을 만들어 impressionId로 주고, 후보의 노출 횟수를 올린다
+ * 보여 준 곡마다 노출 행을 만들어 impressionId로 준다
  */
 @Service
 @RequiredArgsConstructor
@@ -152,7 +152,6 @@ public class RecommendationService {
 				info.inWishlist()));
 			alreadyShown.add(p.trackId());
 		}
-		candidateRepository.markShown(picked.stream().map(Picked::candidateId).toList());
 
 		Picked first = picked.getFirst();
 		return Optional.of(switch (section) {

@@ -32,10 +32,6 @@ public class CandidateRepository {
 
 	/** 후보군 한 섹션에 담을 최대 곡 수 */
 	static final int POOL_LIMIT = 300;
-	/** 반응 없이 이만큼 보여 준 후보는 뺀다 */
-	static final int MAX_SHOWN_WITHOUT_ACTION = 3;
-	/** 최근 3일 안에 보여 준 후보는 점수를 이만큼 곱한다 */
-	static final double RECENT_SHOWN_PENALTY = 0.5;
 
 	private final NamedParameterJdbcTemplate jdbc;
 
@@ -158,7 +154,7 @@ public class CandidateRepository {
 							   Long reasonTrackId, Long reasonGenreId, String reasonText) {
 	}
 
-	/** 이번 계산 결과를 넣고(있으면 점수·이유만 갱신, 노출 기록은 유지), 이번 계산에 없는 예전 후보는 지운다 */
+	/** 이번 계산 결과를 넣고(있으면 점수·이유만 갱신), 이번 계산에 없는 예전 후보는 지운다 */
 	public void replace(Long userId, long batchId, String algorithm, List<CandidateRow> rows) {
 		if (!rows.isEmpty()) {
 			SqlParameterSource[] batch = rows.stream().map(r -> params(userId)
@@ -190,48 +186,34 @@ public class CandidateRepository {
 
 	/* ---------- 뽑기 ---------- */
 
-	public record Picked(Long candidateId, Long trackId, String reasonText, Long reasonTrackId, Long reasonGenreId,
+	public record Picked(Long trackId, String reasonText, Long reasonTrackId, Long reasonGenreId,
 						 long batchId, String algorithm) {
 	}
 
 	/**
-	 * 점수 비례 랜덤으로 size곡 (가중 무작위 비복원 추출: random()^(1/점수) 큰 순).
-	 * 최근 3일 안에 보여 준 곡은 점수를 낮추고, 반응 없이 3번 보여 준 곡은 뺀다
+	 * 저장된 후보(취향 점수 상위) 중에서 랜덤으로 size곡.
+	 * @param avoidTrackIds 홈의 다른 섹션에 이미 나온 곡. 뒤로 미루고, 곡이 모자랄 때만 다시 쓴다
 	 */
-	public List<Picked> pick(Long userId, RecSection section, int size, Collection<Long> excludeTrackIds) {
+	public List<Picked> pick(Long userId, RecSection section, int size, Collection<Long> avoidTrackIds) {
 		return jdbc.query("""
-				SELECT c.id, c.track_id, c.reason_text, c.reason_track_id, c.reason_genre_id, c.batch_id, c.algorithm
+				SELECT c.track_id, c.reason_text, c.reason_track_id, c.reason_genre_id, c.batch_id, c.algorithm
 				FROM recommendation_candidates c JOIN tracks t ON t.id = c.track_id
 				WHERE c.user_id = :userId AND c.section = :section AND""" + " " + EXCLUDED + """
-				  AND NOT (c.shown_count >= :maxShown AND NOT EXISTS (
-				      SELECT 1 FROM recommendation_impressions i
-				      WHERE i.user_id = c.user_id AND i.track_id = c.track_id AND i.action IS NOT NULL))
-				  AND c.track_id NOT IN (:exclude)
-				ORDER BY power(random(), 1.0 / greatest(c.score * CASE WHEN c.last_shown_at > now() - INTERVAL '3 days'
-				                                                       THEN :penalty ELSE 1 END, 0.0001)) DESC
+				ORDER BY c.track_id IN (:avoid), random()
 				LIMIT :size
 				""",
-			params(userId).addValue("section", section.name()).addValue("maxShown", MAX_SHOWN_WITHOUT_ACTION)
-				.addValue("penalty", RECENT_SHOWN_PENALTY).addValue("size", size)
-				.addValue("exclude", orNone(excludeTrackIds)),
-			(rs, n) -> new Picked(rs.getLong("id"), rs.getLong("track_id"), rs.getString("reason_text"),
+			params(userId).addValue("section", section.name()).addValue("size", size)
+				.addValue("avoid", orNone(avoidTrackIds)),
+			(rs, n) -> new Picked(rs.getLong("track_id"), rs.getString("reason_text"),
 				(Long)rs.getObject("reason_track_id"), (Long)rs.getObject("reason_genre_id"), rs.getLong("batch_id"),
 				rs.getString("algorithm")));
-	}
-
-	public void markShown(Collection<Long> candidateIds) {
-		if (!candidateIds.isEmpty()) {
-			jdbc.update("""
-					UPDATE recommendation_candidates SET shown_count = shown_count + 1, last_shown_at = now()
-					WHERE id IN (:ids)""", Map.of("ids", candidateIds));
-		}
 	}
 
 	/** 오늘의 추천용: 세 섹션 후보 중 점수 높은 곡 (최근 7일 안에 오늘의 추천에 나온 곡 제외) */
 	public List<Picked> topForDaily(Long userId, int size) {
 		return jdbc.query("""
 				SELECT * FROM (
-				    SELECT DISTINCT ON (c.track_id) c.id, c.track_id, c.reason_text, c.reason_track_id,
+				    SELECT DISTINCT ON (c.track_id) c.track_id, c.reason_text, c.reason_track_id,
 				           c.reason_genre_id, c.batch_id, c.algorithm, c.score
 				    FROM recommendation_candidates c JOIN tracks t ON t.id = c.track_id
 				    WHERE c.user_id = :userId AND""" + " " + EXCLUDED + """
@@ -242,7 +224,7 @@ public class CandidateRepository {
 				ORDER BY x.score DESC, x.track_id
 				LIMIT :size
 				""", params(userId).addValue("size", size),
-			(rs, n) -> new Picked(rs.getLong("id"), rs.getLong("track_id"), rs.getString("reason_text"),
+			(rs, n) -> new Picked(rs.getLong("track_id"), rs.getString("reason_text"),
 				(Long)rs.getObject("reason_track_id"), (Long)rs.getObject("reason_genre_id"), rs.getLong("batch_id"),
 				rs.getString("algorithm")));
 	}
