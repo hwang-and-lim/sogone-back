@@ -13,6 +13,7 @@ import org.example.sogone.music.repository.TrackArtistRepository;
 import org.example.sogone.music.repository.TrackGenreRepository;
 import org.example.sogone.music.repository.RatingQueryRepository;
 import org.example.sogone.music.repository.TrackRepository;
+import org.example.sogone.tag.repository.TagQueryRepository;
 import org.example.sogone.tag.repository.TagRepository;
 import org.example.sogone.taste.service.SimilarTrackService;
 import org.springframework.stereotype.Service;
@@ -25,12 +26,14 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class TrackQueryService {
 	private static final int SIMILAR_SIZE = 10;
+	private static final int TOP_TAG_SIZE = 5;
 
 	private final TrackRepository trackRepository;
 	private final TrackArtistRepository trackArtistRepository;
 	private final TrackGenreRepository trackGenreRepository;
 	private final RatingQueryRepository ratingQueryRepository;
 	private final TagRepository tagRepository;
+	private final TagQueryRepository tagQueryRepository;
 	private final SimilarTrackService similarTrackService;
 
 	/**
@@ -55,6 +58,7 @@ public class TrackQueryService {
 
 		return TrackResponse.from(track, artists, genres, rating, myRating,
 			tagRepository.findMyActiveTags(userId, track.getId()),
+			tagQueryRepository.findTopTags(track.getId(), TOP_TAG_SIZE),
 			similarTrackService.getSimilar(track.getAppleId(), SIMILAR_SIZE));
 	}
 }

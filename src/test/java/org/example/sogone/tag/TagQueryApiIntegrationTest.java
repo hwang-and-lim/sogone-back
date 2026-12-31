@@ -155,6 +155,18 @@ class TagQueryApiIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 태그_하나를_이름과_분류로_준다() throws Exception {
+		TestUser me = newUser();
+		mockMvc.perform(get("/api/tags/{id}", officialTag("하나")).header(HttpHeaders.AUTHORIZATION, me.bearer()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.name").value("하나" + key))
+			.andExpect(jsonPath("$.data.category").value("MOOD"));
+		mockMvc.perform(get("/api/tags/{id}", tag("숨김3", true, null, "HIDDEN"))
+				.header(HttpHeaders.AUTHORIZATION, me.bearer()))
+			.andExpect(status().isNotFound()).andExpect(jsonPath("$.data.code").value("TAG_NOT_FOUND"));
+	}
+
+	@Test
 	void 없거나_숨긴_태그는_404() throws Exception {
 		mockMvc.perform(get("/api/tags/{id}/tracks", 999_999_999L))
 			.andExpect(status().isNotFound()).andExpect(jsonPath("$.data.code").value("TAG_NOT_FOUND"));
