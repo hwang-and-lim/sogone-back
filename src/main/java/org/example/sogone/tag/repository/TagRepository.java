@@ -35,6 +35,19 @@ public class TagRepository {
 			Map.of("userId", userId, "trackId", trackId), Long.class);
 	}
 
+	/** 이 곡에 내가 단 태그. 숨김·은퇴 태그는 다시 저장할 수 없으므로 뺀다. 비로그인(null)이면 빈 목록 */
+	public List<TagSummary> findMyActiveTags(Long userId, Long trackId) {
+		if (userId == null) {
+			return List.of();
+		}
+		return jdbc.query("""
+				SELECT g.id, g.name FROM track_tags tt JOIN tags g ON g.id = tt.tag_id
+				WHERE tt.user_id = :userId AND tt.track_id = :trackId AND g.status = 'ACTIVE'
+				ORDER BY tt.created_at, g.id
+				""", Map.of("userId", userId, "trackId", trackId),
+			(rs, n) -> new TagSummary(rs.getLong("id"), rs.getString("name")));
+	}
+
 	public void addTrackTag(Long userId, Long trackId, Long tagId) {
 		jdbc.update("""
 				INSERT INTO track_tags (user_id, track_id, tag_id) VALUES (:userId, :trackId, :tagId)

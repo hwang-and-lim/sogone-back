@@ -20,11 +20,16 @@ public class OutboxRepository {
 
 	/** 이벤트 기록. 부르는 쪽 트랜잭션과 함께 커밋된다 */
 	public void append(String aggregateType, Object aggregateId, String eventType, String payloadJson) {
+		append(aggregateType, aggregateId, eventType, payloadJson, Duration.ZERO);
+	}
+
+	/** 이벤트 기록. delay가 지난 뒤에 처리한다 */
+	public void append(String aggregateType, Object aggregateId, String eventType, String payloadJson, Duration delay) {
 		jdbc.update("""
-				INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload)
-				VALUES (:aggregateType, :aggregateId, :eventType, CAST(:payload AS jsonb))
+				INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload, next_attempt_at)
+				VALUES (:aggregateType, :aggregateId, :eventType, CAST(:payload AS jsonb), now() + CAST(:delay AS interval))
 				""", Map.of("aggregateType", aggregateType, "aggregateId", String.valueOf(aggregateId),
-			"eventType", eventType, "payload", payloadJson));
+			"eventType", eventType, "payload", payloadJson, "delay", delay.toSeconds() + " seconds"));
 	}
 
 	/**

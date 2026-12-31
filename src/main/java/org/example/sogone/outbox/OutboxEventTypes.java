@@ -10,6 +10,11 @@ public final class OutboxEventTypes {
 	public static final String RATING_CREATED = "RatingCreated";
 	public static final String RATING_CHANGED = "RatingChanged";
 
+	/** 아티스트 인기곡 저장 요청 (aggregate: ARTIST) */
+	public static final String ARTIST_TRACKS_REQUESTED = "ArtistTracksRequested";
+	/** 추천 후보 다시 계산 요청 (aggregate: USER) */
+	public static final String CANDIDATES_REQUESTED = "CandidatesRequested";
+
 	private OutboxEventTypes() {
 	}
 }

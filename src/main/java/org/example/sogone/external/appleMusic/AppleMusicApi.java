@@ -35,6 +35,15 @@ public interface AppleMusicApi {
 		@RequestParam("l") String language
 	);
 
+	// 곡 여러 개를 한 번에: GET /v1/catalog/{storefront}/songs?ids=1,2,3
+	@GetExchange("/songs")
+	AppleTrackResponse tracks(
+		@PathVariable String storefront,
+		@RequestParam String ids,
+		@RequestParam(required = false) String include,
+		@RequestParam("l") String language
+	);
+
 	@GetExchange("/albums/{id}")
 	AppleAlbumResponse album(
 		@PathVariable String storefront,

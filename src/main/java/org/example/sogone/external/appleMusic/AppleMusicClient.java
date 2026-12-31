@@ -68,6 +68,17 @@ public class AppleMusicClient {
 			.map(this::toTrack);
 	}
 
+	/** 곡 여러 개를 한 번에 조회 (앨범·아티스트 포함). Apple에 없는 곡은 결과에서 빠진다. 저장용이라 캐시하지 않는다 */
+	public List<CatalogTrack> getTracks(List<String> appleIds) {
+		if (appleIds.isEmpty()) {
+			return List.of();
+		}
+		AppleTrackResponse response = call(AppleApiPurpose.TRACK, () ->
+			api.tracks(properties.storefront(), String.join(",", appleIds), SONG_INCLUDE, properties.language()));
+
+		return response == null ? List.of() : nullToEmpty(response.data()).stream().map(this::toTrack).toList();
+	}
+
 	@Cacheable(cacheNames = CacheNames.APPLE_ALBUM, key = "#appleId", unless = "#result == null")
 	public Optional<CatalogAlbumDetail> getAlbum(String appleId) {
 		AppleAlbumResponse response = call(AppleApiPurpose.ALBUM, () ->

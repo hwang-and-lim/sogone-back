@@ -3,6 +3,7 @@ package org.example.sogone.music.service;
 import org.example.sogone.music.entity.Artist;
 import org.example.sogone.music.repository.ArtistFollowRepository;
 import org.example.sogone.music.repository.ArtistRepository;
+import org.example.sogone.outbox.ArtistTracksEvents;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -23,6 +24,7 @@ public class ArtistFollowService {
 	private final ArtistFollowRepository artistFollowRepository;
 	private final TransactionTemplate transactionTemplate;
 	private final CatalogEnsureService catalogEnsureService;
+	private final ArtistTracksEvents artistTracksEvents;
 
 	public void follow(Long userId, String appleId) {
 		Long artistId = catalogEnsureService.ensureArtist(appleId);
@@ -30,6 +32,7 @@ public class ArtistFollowService {
 		transactionTemplate.executeWithoutResult(status -> {
 			if (artistFollowRepository.follow(userId, artistId, SOURCE_ARTIST_PAGE)) {
 				artistFollowRepository.incrementFollowerCount(artistId);
+				artistTracksEvents.requestForUser(appleId, userId);   // 추천에 쓸 인기곡 저장
 			}
 		});
 	}

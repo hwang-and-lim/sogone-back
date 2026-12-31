@@ -13,6 +13,7 @@ import org.example.sogone.music.repository.TrackArtistRepository;
 import org.example.sogone.music.repository.TrackGenreRepository;
 import org.example.sogone.music.repository.RatingQueryRepository;
 import org.example.sogone.music.repository.TrackRepository;
+import org.example.sogone.tag.repository.TagRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,12 +27,13 @@ public class TrackQueryService {
 	private final TrackArtistRepository trackArtistRepository;
 	private final TrackGenreRepository trackGenreRepository;
 	private final RatingQueryRepository ratingQueryRepository;
+	private final TagRepository tagRepository;
 
 	/**
 	 * DB의 곡 + 완전성. 앨범 상세로만 저장된 곡은 track_artists가 비어 있어 불완전하다
 	 */
 	/**
-	 * @param userId 로그인 사용자 (비로그인이면 null → myRating 없음)
+	 * @param userId 로그인 사용자 (비로그인이면 null → myRating·myTags 없음)
 	 */
 	public Optional<CatalogLookup<TrackResponse>> findByAppleId(String appleId, Long userId) {
 		return trackRepository.findWithAlbumByAppleId(appleId)
@@ -47,6 +49,7 @@ public class TrackQueryService {
 		RatingDetail rating = ratingQueryRepository.findTrackRating(track.getId());
 		MyRating myRating = ratingQueryRepository.findMyTrackRating(userId, track.getId()).orElse(null);
 
-		return TrackResponse.from(track, artists, genres, rating, myRating);
+		return TrackResponse.from(track, artists, genres, rating, myRating,
+			tagRepository.findMyActiveTags(userId, track.getId()));
 	}
 }
