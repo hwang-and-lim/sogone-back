@@ -41,6 +41,7 @@ public class MeService {
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final WithdrawRepository withdrawRepository;
 	private final AppleAccountUnlinker appleAccountUnlinker;
+	private final ProfileImageService profileImageService;
 
 	@Transactional(readOnly = true)
 	public MeResponse getMe(Long userId) {
@@ -70,6 +71,12 @@ public class MeService {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 
+		if (image != null) {
+			String previous = meQueryRepository.findProfileImageUrl(userId);
+			if (!image.equals(previous)) {
+				profileImageService.deleteAfterCommit(userId, previous);
+			}
+		}
 		meQueryRepository.updateProfile(userId, nickname,
 			bio == null || bio.isEmpty() ? null : bio, "".equals(bio),
 			image == null || image.isEmpty() ? null : image, "".equals(image));
@@ -111,6 +118,7 @@ public class MeService {
 		}
 		boolean hasApple = providers.stream().anyMatch(p -> p.getProvider() == Provider.APPLE);
 
+		profileImageService.deleteAfterCommit(userId, meQueryRepository.findProfileImageUrl(userId));
 		withdrawRepository.markDeleted(userId);
 		withdrawRepository.deleteSessions(userId);
 		withdrawRepository.clearAuthProviders(userId);

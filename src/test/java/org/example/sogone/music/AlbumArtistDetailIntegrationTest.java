@@ -75,6 +75,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 
 		assertThat(response.appleId()).isEqualTo(albumId);
 		assertThat(response.artists()).extracting(ArtistSummary::name).containsExactly("메인 가수");
+		assertThat(response.artists()).extracting(ArtistSummary::appleId).containsExactly(mainArtistId);
 		// 디스크·트랙 번호 순
 		assertThat(response.tracks()).extracting(AlbumTrackItem::appleId).containsExactly(track1Id, track2Id);
 	}
@@ -115,6 +116,7 @@ class AlbumArtistDetailIntegrationTest extends IntegrationTestSupport {
 
 		verify(appleMusicClient, times(1)).getTrack(track2Id);
 		assertThat(track.artists()).extracting("name").containsExactly("메인 가수", "피처링 가수");
+		assertThat(track.artists()).extracting(ArtistSummary::appleId).containsExactly(mainArtistId, featArtistId);
 	}
 
 	/* ========================= 아티스트 ========================= */

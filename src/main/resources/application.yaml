@@ -1,6 +1,10 @@
 spring:
   application:
     name: sogone
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   config:
     import: optional:file:.env[.properties]
   datasource:
@@ -31,6 +35,10 @@ spring:
       host: ${REDIS_HOST}
       port: ${REDIS_PORT}
       password: ${REDIS_PASSWORD}
+
+server:
+  tomcat:
+    max-swallow-size: 30MB   # 한도를 넘는 파일도 끝까지 받고 413을 돌려준다 (중간에 끊지 않게)
 
 jwt:
   secret-key: ${JWT_SECRET}
@@ -80,6 +88,14 @@ push:
     bundle-id: ${APNS_BUNDLE_ID:}
     private-key: ${APNS_PRIVATE_KEY:}          # .p8 내용을 Base64로
     sandbox: ${APNS_SANDBOX:true}
+
+# 이미지 저장소 (Cloudflare R2). 하나라도 비어 있으면 프로필 이미지 업로드만 503
+image-storage:
+  endpoint: ${IMAGE_STORAGE_ENDPOINT:}
+  bucket: ${IMAGE_STORAGE_BUCKET:}
+  access-key: ${IMAGE_STORAGE_ACCESS_KEY:}
+  secret-key: ${IMAGE_STORAGE_SECRET_KEY:}
+  public-url: ${IMAGE_PUBLIC_URL:}
 
 # 취향 프로필·비슷한 곡 배치 (매일 새벽). CF는 평가가 충분히 쌓인 뒤 켠다
 taste:

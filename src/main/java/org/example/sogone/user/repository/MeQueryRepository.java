@@ -69,6 +69,21 @@ public class MeQueryRepository {
 	}
 
 	/** null인 값은 그대로 둔다 (COALESCE), clearBio·clearImage면 비운다 */
+	public String findProfileImageUrl(Long userId) {
+		return jdbc.queryForObject("SELECT profile_image_url FROM users WHERE id = :userId", Map.of("userId", userId),
+			String.class);
+	}
+
+	/** @return 바꾸기 전 이미지 주소 (없었으면 null). 동시에 올려도 이전 주소를 하나씩 정확히 돌려준다 */
+	public String replaceProfileImage(Long userId, String url) {
+		return jdbc.queryForObject("""
+				WITH old AS (SELECT id, profile_image_url FROM users WHERE id = :userId FOR UPDATE)
+				UPDATE users u SET profile_image_url = :url, updated_at = now()
+				FROM old WHERE u.id = old.id
+				RETURNING old.profile_image_url
+				""", Map.of("userId", userId, "url", url), String.class);
+	}
+
 	public void updateProfile(Long userId, String nickname, String bio, boolean clearBio, String profileImageUrl,
 		boolean clearImage) {
 		jdbc.update("""
