@@ -3,10 +3,12 @@ package org.example.sogone.recommendation.service;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
@@ -103,15 +105,24 @@ public class RecommendationService {
 
 	/* ---------- 오늘의 추천 ---------- */
 
-	/** 오늘 날짜 추천이 없으면(자정 배치 전에 가입 등) 지금 만든다 */
+	/**
+	 * 오늘 날짜 추천이 없으면(자정 배치 전에 가입 등) 지금 만든다.
+	 * 있으면 하루 동안 그대로 두되, 그사이 평가·리뷰했거나 인생곡에 넣은 곡만 다른 후보로 바꾼다
+	 */
 	public void ensureDailyPicks(Long userId, LocalDate date) {
-		if (!recommendationRepository.findDailyPicks(userId, date).isEmpty()) {
+		int removed = recommendationRepository.deleteKnownDailyPicks(userId, date);
+		Set<Integer> filled = recommendationRepository.findDailyPicks(userId, date).stream()
+			.map(DailyPick::position).collect(Collectors.toSet());
+		if (removed == 0 && !filled.isEmpty()) {
 			return;
 		}
-		List<Picked> top = candidateRepository.topForDaily(userId, RecWeights.DAILY_SIZE);
-		for (int i = 0; i < top.size(); i++) {
-			recommendationRepository.insertDailyPick(userId, date,
-				new DailyPick(i + 1, top.get(i).trackId(), top.get(i).reasonText()));
+		Iterator<Picked> candidates = candidateRepository.topForDaily(userId, RecWeights.DAILY_SIZE).iterator();
+		for (int position = 1; position <= RecWeights.DAILY_SIZE && candidates.hasNext(); position++) {
+			if (!filled.contains(position)) {
+				Picked picked = candidates.next();
+				recommendationRepository.insertDailyPick(userId, date,
+					new DailyPick(position, picked.trackId(), picked.reasonText()));
+			}
 		}
 	}
 
