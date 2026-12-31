@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -75,6 +76,14 @@ public abstract class IntegrationTestSupport {
 
 	@Autowired
 	protected StringRedisTemplate redisTemplate;
+
+	/** 처리하지 않은 인기곡 저장 요청을 지운다. 남아 있으면 Apple을 mock하지 않은 테스트가 실제로 호출한다 */
+	@AfterEach
+	void clearArtistTrackRequests() {
+		jdbcTemplate.update("""
+			DELETE FROM outbox_events WHERE event_type IN ('ArtistTracksRequested', 'CandidatesRequested') AND published_at IS NULL
+			""");
+	}
 
 	/** 테스트끼리 데이터가 겹치지 않도록 고유한 이메일 생성 */
 	protected String uniqueEmail() {
