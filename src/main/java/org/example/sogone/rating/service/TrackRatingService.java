@@ -14,6 +14,8 @@ import org.example.sogone.rating.dto.RatingRequest;
 import org.example.sogone.rating.dto.RatingResponse;
 import org.example.sogone.rating.repository.RatingRow;
 import org.example.sogone.rating.repository.RatingStatsRepository;
+import org.example.sogone.rating.repository.RatingTarget;
+import org.example.sogone.rating.repository.ReviewRepository;
 import org.example.sogone.rating.repository.StatsDelta;
 import org.example.sogone.rating.repository.TrackRatingRepository;
 import org.example.sogone.tag.service.TrackTagService;
@@ -37,6 +39,7 @@ public class TrackRatingService {
 	private final OutboxRepository outboxRepository;
 	private final TrackRatingRepository trackRatingRepository;
 	private final RatingStatsRepository ratingStatsRepository;
+	private final ReviewRepository reviewRepository;
 	private final RatingQueryRepository ratingQueryRepository;
 	private final TransactionTemplate transactionTemplate;
 	private final CatalogEnsureService catalogEnsureService;
@@ -96,11 +99,12 @@ public class TrackRatingService {
 			RatingRow row = trackRatingRepository.findForUpdate(userId, trackId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.RATING_NOT_FOUND));
 
+			boolean hadReview = row.hasReview() || reviewRepository.hasTags(RatingTarget.TRACK, userId, trackId);
 			trackRatingRepository.deleteReviewLikes(row.id());
 			trackTagService.clearMyTags(userId, trackId);   // 태그 통계(tag_stats)도 함께 되돌린다
 			trackRatingRepository.delete(row.id());
 
-			applyAll(userId, trackId, StatsDelta.deleted(row.score(), row.hasReview()));
+			applyAll(userId, trackId, StatsDelta.deleted(row.score(), hadReview));
 			if (ratingStatsRepository.isThisWeek(row.createdAt())) {
 				ratingStatsRepository.applyWeekly(trackId, -1, -row.score());
 			}

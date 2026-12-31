@@ -93,7 +93,11 @@ public class AdminReportRepository {
 			case POST -> "SELECT user_id AS owner, title || E'\\n\\n' || body AS content, status, created_at FROM posts";
 			case COMMENT -> "SELECT user_id AS owner, body AS content, status, created_at FROM comments";
 			case TRACK_REVIEW ->
-				"SELECT user_id AS owner, review AS content, review_status AS status, created_at FROM track_ratings";
+				// 글 없이 태그만 단 리뷰는 태그를 원문으로 보여 준다
+				"SELECT user_id AS owner, COALESCE(review, (SELECT string_agg('#' || g.name, ' ' ORDER BY tt.created_at, g.id) "
+					+ "FROM track_tags tt JOIN tags g ON g.id = tt.tag_id "
+					+ "WHERE tt.user_id = track_ratings.user_id AND tt.track_id = track_ratings.track_id)) AS content, "
+					+ "review_status AS status, created_at FROM track_ratings";
 			case ALBUM_REVIEW ->
 				"SELECT user_id AS owner, review AS content, review_status AS status, created_at FROM album_ratings";
 			case USER -> "SELECT id AS owner, nickname || COALESCE(E'\\n' || bio, '') AS content, status, created_at FROM users";
