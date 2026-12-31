@@ -19,6 +19,8 @@ import lombok.RequiredArgsConstructor;
 public class SimilarTrackRepository {
 	public static final String CONTENT = "CONTENT";
 	public static final String CF = "CF";
+	/** 비슷한 곡이 한 아티스트로 채워지지 않게 먼저 넣는 수 */
+	private static final int SAME_ARTIST_FIRST = 3;
 
 	/** 평가가 있고 재생 가능한 곡 */
 	private static final String TARGETS = """
@@ -112,26 +114,56 @@ public class SimilarTrackRepository {
 		return count == null ? 0 : count;
 	}
 
-	/** 비슷한 곡: CF 결과를 먼저, 남는 자리는 CONTENT로 (같은 곡은 CF 쪽 하나만) */
+	/**
+	 * 비슷한 곡. 앞에서부터 채우고 같은 곡은 앞쪽 하나만 남긴다
+	 * 0. CF  1. CONTENT  2. 같은 아티스트 3곡까지  3. 대표 장르가 같은 곡  4. 같은 아티스트의 나머지
+	 * 2~4는 평가가 없어 계산 결과가 없는 곡을 위한 것으로, 발매일이 가까운 순이다
+	 */
 	public List<SimilarTrackItem> findSimilar(String appleId, int size) {
 		return jdbc.query("""
+				WITH src AS (
+				    SELECT id, title, artist_display_name, release_date FROM tracks WHERE apple_id = :appleId
+				),
+				same_artist AS (
+				    SELECT DISTINCT o.track_id FROM src
+				    JOIN track_artists mine ON mine.track_id = src.id
+				    JOIN track_artists o ON o.artist_id = mine.artist_id
+				),
+				same_genre AS (
+				    SELECT DISTINCT o.track_id FROM src
+				    JOIN track_genres mine ON mine.track_id = src.id AND mine.is_primary
+				    JOIN genres g ON g.id = mine.genre_id AND g.slug <> 'etc'   -- 기타는 서로 다른 음악이 섞여 있다
+				    JOIN track_genres o ON o.genre_id = mine.genre_id AND o.is_primary
+				),
+				filler AS (
+				    SELECT t.id, abs(t.release_date - src.release_date) AS gap, c.artist,
+				           row_number() OVER (PARTITION BY c.artist
+				               ORDER BY abs(t.release_date - src.release_date) NULLS LAST, t.id) AS rn
+				    FROM (SELECT track_id, TRUE AS artist FROM same_artist
+				          UNION ALL SELECT track_id, FALSE FROM same_genre) c
+				    CROSS JOIN src
+				    JOIN tracks t ON t.id = c.track_id AND t.id <> src.id
+				    -- 같은 곡의 다른 버전(싱글·앨범)은 뺀다
+				    WHERE NOT (lower(t.title) = lower(src.title) AND t.artist_display_name = src.artist_display_name)
+				),
+				candidates AS (
+				    SELECT st.similar_track_id AS id, CASE st.source WHEN 'CF' THEN 0 ELSE 1 END AS priority,
+				           -st.similarity::float8 AS ord
+				    FROM similar_tracks st JOIN src ON src.id = st.track_id
+				    UNION ALL
+				    SELECT id, CASE WHEN NOT artist THEN 3 WHEN rn <= :artistFirst THEN 2 ELSE 4 END, gap FROM filler
+				)
 				SELECT t.apple_id, t.title, t.artist_display_name, t.preview_url,
 				       a.title AS album_title, a.artwork_url,
 				       COALESCE(s.rating_count, 0) AS rating_count, COALESCE(s.rating_sum, 0) AS rating_sum
-				FROM (
-				    SELECT DISTINCT ON (st.similar_track_id) st.similar_track_id, st.similarity,
-				           CASE st.source WHEN 'CF' THEN 0 ELSE 1 END AS priority
-				    FROM similar_tracks st JOIN tracks src ON src.id = st.track_id
-				    WHERE src.apple_id = :appleId
-				    ORDER BY st.similar_track_id, priority, st.similarity DESC
-				) x
-				JOIN tracks t ON t.id = x.similar_track_id AND t.available
+				FROM (SELECT DISTINCT ON (id) * FROM candidates ORDER BY id, priority, ord) x
+				JOIN tracks t ON t.id = x.id AND t.available
 				JOIN albums a ON a.id = t.album_id
 				LEFT JOIN track_stats s ON s.track_id = t.id
-				ORDER BY x.priority, x.similarity DESC, t.id
+				ORDER BY x.priority, x.ord NULLS LAST, t.id
 				LIMIT :size
 				""",
-			Map.of("appleId", appleId, "size", size),
+			Map.of("appleId", appleId, "size", size, "artistFirst", SAME_ARTIST_FIRST),
 			(rs, n) -> new SimilarTrackItem(
 				new TrackCard.Track(rs.getString("apple_id"), rs.getString("title"), rs.getString("artist_display_name"),
 					rs.getString("album_title"), rs.getString("artwork_url"), rs.getString("preview_url")),

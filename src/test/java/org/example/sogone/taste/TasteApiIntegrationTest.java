@@ -170,10 +170,58 @@ class TasteApiIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 계산된_결과가_없으면_빈_목록_size가_0이면_400() throws Exception {
+	void 저장되지_않은_곡은_빈_목록_size가_0이면_400() throws Exception {
 		assertThat(similar("nope-" + key, 10)).isEmpty();
 		mockMvc.perform(get("/api/tracks/{id}/similar", "x").param("size", "0"))
 			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void 평가가_없는_곡은_같은_아티스트_3곡_같은_장르_나머지_아티스트_순으로_채운다() throws Exception {
+		String genre = "g-" + key;
+		Long genreId = jdbcTemplate.queryForObject(
+			"INSERT INTO genres (name, slug, sort_order) VALUES (?, ?, 999) RETURNING id", Long.class, genre, genre);
+		String me = saveTrack("M", "me-" + key, 2010);
+		List<String> mine = new ArrayList<>();
+		for (int i = 1; i <= 5; i++) {
+			mine.add(saveTrack("m" + i, "me-" + key, 2010 + i));
+		}
+		String near = saveTrack("N", "o1-" + key, 2011);
+		String far = saveTrack("F", "o2-" + key, 1980);
+		String gone = saveTrack("G", "o3-" + key, 2010);
+		jdbcTemplate.update("UPDATE tracks SET available = FALSE WHERE apple_id = ?", gone);
+		String sameSong = saveTrack("X", "me-" + key, 2010);
+		jdbcTemplate.update("UPDATE tracks SET title = '곡 m' WHERE apple_id = ?", sameSong);
+		jdbcTemplate.update("UPDATE tracks SET title = '곡 M' WHERE apple_id = ?", me);
+		for (String id : List.of(me, near, far, gone)) {
+			jdbcTemplate.update("DELETE FROM track_genres WHERE track_id = ?", trackId(id));
+			jdbcTemplate.update("INSERT INTO track_genres (track_id, genre_id, is_primary) VALUES (?, ?, TRUE)",
+				trackId(id), genreId);
+		}
+
+		List<String> expected = List.of(mine.get(0), mine.get(1), mine.get(2), near, far, mine.get(3), mine.get(4));
+		assertThat(similar(me, 50)).isEqualTo(expected);
+		assertThat(similar(me, 4)).isEqualTo(expected.subList(0, 4));
+
+		// 곡 상세에도 같은 순서로 온다 (비로그인)
+		JsonNode detail = data(mockMvc.perform(get("/api/tracks/{id}", me)).andExpect(status().isOk()));
+		List<String> inDetail = new ArrayList<>();
+		detail.path("similarTracks").forEach(item -> inDetail.add(item.path("track").path("appleId").asString()));
+		assertThat(inDetail).isEqualTo(expected);
+		assertThat(detail.path("similarTracks").get(0).path("rating").path("count").asInt()).isZero();
+	}
+
+	@Test
+	void 곡_상세의_비슷한_곡은_최대_10곡이다() throws Exception {
+		String me = saveTrack("M", "many-" + key, 2010);
+		for (int i = 0; i < 12; i++) {
+			saveTrack("n" + i, "many-" + key, 2010);
+		}
+		JsonNode detail = data(mockMvc.perform(get("/api/tracks/{id}", me)).andExpect(status().isOk()));
+		assertThat(detail.path("similarTracks").size()).isEqualTo(10);
+
+		// 장르가 기타(etc)뿐인 곡은 장르로 채우지 않는다
+		assertThat(similar(saveTrack("E", "alone-" + key, 2010), 50)).isEmpty();
 	}
 
 	/* ========================= 헬퍼 ========================= */
