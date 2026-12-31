@@ -7,8 +7,11 @@ import java.util.Set;
 
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.exception.ErrorCode;
+import org.example.sogone.rating.repository.RatingRow;
+import org.example.sogone.rating.repository.RatingStatsRepository;
 import org.example.sogone.rating.repository.RatingTarget;
 import org.example.sogone.rating.repository.ReviewRepository;
+import org.example.sogone.rating.repository.StatsDelta;
 import org.example.sogone.tag.dto.TagSummary;
 import org.example.sogone.tag.repository.TagRepository;
 import org.example.sogone.user.service.UserRestrictionGuard;
@@ -29,11 +32,16 @@ public class TrackTagService {
 
 	private final TagRepository tagRepository;
 	private final ReviewRepository reviewRepository;
+	private final RatingStatsRepository ratingStatsRepository;
 	private final UserRestrictionGuard userRestrictionGuard;
 
-	/** 이 곡에 내가 단 태그를 보낸 목록으로 통째로 바꾼다. 별점이 없으면 404 RATING_NOT_FOUND */
+	/**
+	 * 이 곡에 내가 단 태그를 보낸 목록으로 통째로 바꾼다. 별점이 없으면 404 RATING_NOT_FOUND.
+	 * 글 없이 태그만 있어도 리뷰로 보이므로 리뷰 수도 함께 맞춘다
+	 * @param isPublic 리뷰 공개 여부 (null이면 그대로)
+	 */
 	@Transactional
-	public List<TagSummary> replaceMyTags(Long userId, String appleId, List<String> rawNames) {
+	public List<TagSummary> replaceMyTags(Long userId, String appleId, List<String> rawNames, Boolean isPublic) {
 		userRestrictionGuard.assertCanWrite(userId);
 		Set<String> names = new LinkedHashSet<>();
 		rawNames.forEach(raw -> names.add(TagNameNormalizer.normalize(raw)));
@@ -43,7 +51,7 @@ public class TrackTagService {
 
 		Long trackId = reviewRepository.findTargetId(RatingTarget.TRACK, appleId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.RATING_NOT_FOUND));
-		reviewRepository.findForUpdate(RatingTarget.TRACK, userId, trackId)
+		RatingRow rating = reviewRepository.findForUpdate(RatingTarget.TRACK, userId, trackId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.RATING_NOT_FOUND));
 
 		List<Long> wanted = new ArrayList<>();
@@ -66,6 +74,17 @@ public class TrackTagService {
 			if (!current.contains(tagId)) {
 				addWithStats(userId, trackId, tagId, genreId);
 			}
+		}
+		if (!Set.copyOf(current).equals(Set.copyOf(wanted)) || (isPublic != null && isPublic != rating.isPublic())) {
+			reviewRepository.touch(RatingTarget.TRACK, rating.id(), isPublic);
+		}
+		if (!rating.hasReview() && current.isEmpty() != wanted.isEmpty()) {
+			if (wanted.isEmpty()) {
+				reviewRepository.clearLikes(RatingTarget.TRACK, rating.id());
+			}
+			StatsDelta delta = StatsDelta.review(wanted.isEmpty() ? -1 : 1);
+			ratingStatsRepository.applyTrack(trackId, delta);
+			ratingStatsRepository.applyUser(userId, delta, false);
 		}
 		return tagRepository.findTags(wanted);
 	}

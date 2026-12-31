@@ -4,6 +4,7 @@ import java.sql.Types;
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.sogone.rating.repository.RatingTarget;
 import org.example.sogone.report.dto.ReportTargetType;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -22,7 +23,8 @@ public class ReportRepository {
 		String sql = switch (type) {
 			case POST -> "SELECT user_id FROM posts WHERE id = :id AND deleted_at IS NULL";
 			case COMMENT -> "SELECT user_id FROM comments WHERE id = :id AND deleted_at IS NULL";
-			case TRACK_REVIEW -> "SELECT user_id FROM track_ratings WHERE id = :id AND review IS NOT NULL";
+			case TRACK_REVIEW -> "SELECT r.user_id FROM track_ratings r WHERE r.id = :id AND "
+				+ RatingTarget.TRACK.hasReviewSql("r");
 			case ALBUM_REVIEW -> "SELECT user_id FROM album_ratings WHERE id = :id AND review IS NOT NULL";
 			case USER -> "SELECT id FROM users WHERE id = :id AND status <> 'DELETED' AND deleted_at IS NULL";
 			case COLLECTION -> "SELECT user_id FROM collections WHERE id = :id AND deleted_at IS NULL AND is_public";

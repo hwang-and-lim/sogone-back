@@ -31,6 +31,7 @@ public class TrackTagController {
 		@PathVariable String appleId,
 		@RequestBody @Valid TrackTagsRequest request,
 		@AuthenticationPrincipal Long userId) {
-		return ResponseEntity.ok(ApiResponse.ok(trackTagService.replaceMyTags(userId, appleId, request.tags())));
+		return ResponseEntity.ok(ApiResponse.ok(
+			trackTagService.replaceMyTags(userId, appleId, request.tags(), request.isPublic())));
 	}
 }

@@ -190,6 +190,94 @@ class TrackReviewApiIntegrationTest extends IntegrationTestSupport {
 		like(liker, 999_999_999L).andExpect(status().isNotFound());
 	}
 
+	/* ========================= 태그만 있는 리뷰 ========================= */
+
+	@Test
+	void 글_없이_태그만_달아도_리뷰_목록과_리뷰_수에_들어간다() throws Exception {
+		rate(writer, 9);
+		tags(writer, "[\"드라이브\",\"카페\"]", null);
+
+		reviews(null, "LATEST")
+			.andExpect(jsonPath("$.data.totalElements").value(1))
+			.andExpect(jsonPath("$.data.content[0].review").value(nullValue()))
+			.andExpect(jsonPath("$.data.content[0].tags[*].name").value(containsInAnyOrder("드라이브", "카페")));
+		assertThat(trackReviewCount()).isEqualTo(1);
+		like(newUser(), ratingId(writer)).andExpect(status().isOk());
+
+		// 글을 더하고 지워도 태그가 남아 있으면 한 번만 세고 좋아요도 남는다
+		review(writer, "글도 썼어요", null).andExpect(status().isOk());
+		assertThat(trackReviewCount()).isEqualTo(1);
+		deleteReview(writer);
+		assertThat(trackReviewCount()).isEqualTo(1);
+		reviews(null, "LATEST").andExpect(jsonPath("$.data.content[0].likeCount").value(1));
+
+		// 태그까지 지우면 목록에서 빠지고 좋아요도 지워진다
+		tags(writer, "[]", null);
+		reviews(null, "LATEST").andExpect(jsonPath("$.data.totalElements").value(0));
+		assertThat(trackReviewCount()).isZero();
+		assertThat(jdbcTemplate.queryForObject("SELECT like_count FROM track_ratings WHERE id = ?", Integer.class,
+			ratingId(writer))).isZero();
+	}
+
+	@Test
+	void 태그만_단_리뷰도_나만_보기로_저장할_수_있다() throws Exception {
+		rate(writer, 9);
+		tags(writer, "[\"카페\"]", false);
+
+		reviews(null, "LATEST").andExpect(jsonPath("$.data.totalElements").value(0));
+		like(newUser(), ratingId(writer)).andExpect(status().isNotFound());
+		tags(writer, "[\"카페\"]", null);   // 보내지 않으면 그대로
+		reviews(null, "LATEST").andExpect(jsonPath("$.data.totalElements").value(0));
+		tags(writer, "[\"카페\"]", true);
+		reviews(null, "LATEST").andExpect(jsonPath("$.data.totalElements").value(1));
+	}
+
+	@Test
+	void 태그만_있는_평가를_지우면_리뷰_수도_줄어든다() throws Exception {
+		rate(writer, 9);
+		tags(writer, "[\"카페\"]", null);
+		mockMvc.perform(delete("/api/tracks/{id}/rating", trackId).header(HttpHeaders.AUTHORIZATION, writer.bearer()))
+			.andExpect(status().isNoContent());
+
+		assertThat(trackReviewCount()).isZero();
+		assertThat(jdbcTemplate.queryForObject("SELECT review_count FROM user_stats WHERE user_id = ?", Integer.class,
+			writer.id())).isZero();
+	}
+
+	@Test
+	void 숨긴_태그만_있으면_목록에_나오지_않는다() throws Exception {
+		String name = "h" + trackId.substring(1);
+		rate(writer, 9);
+		tags(writer, "[\"" + name + "\"]", null);
+		jdbcTemplate.update("UPDATE tags SET status = 'HIDDEN' WHERE name = ?", name);
+
+		reviews(null, "LATEST").andExpect(jsonPath("$.data.totalElements").value(0));
+	}
+
+	@Test
+	void 사용자_평가_목록의_리뷰만_보기에도_태그만_있는_평가가_나온다() throws Exception {
+		rate(writer, 9);
+		tags(writer, "[\"카페\"]", null);
+		String url = "/api/users/{id}/ratings";
+
+		mockMvc.perform(get(url, writer.id()).param("type", "TRACK").param("reviewOnly", "true"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.content[0].tags[0].name").value("카페"));
+	}
+
+	@Test
+	void 태그만_단_리뷰도_신고할_수_있다() throws Exception {
+		rate(writer, 9);
+		String body = "{\"targetType\":\"TRACK_REVIEW\",\"targetId\":%d,\"reason\":\"SPAM\"}".formatted(ratingId(writer));
+		TestUser reporter = newUser();
+		var request = post("/api/reports").header(HttpHeaders.AUTHORIZATION, reporter.bearer())
+			.contentType(MediaType.APPLICATION_JSON).content(body);
+
+		mockMvc.perform(request).andExpect(status().isNotFound());
+		tags(writer, "[\"카페\"]", null);
+		mockMvc.perform(request).andExpect(status().isCreated());
+	}
+
 	/* ========================= 헬퍼 ========================= */
 
 	private void rate(TestUser who, int score) throws Exception {
@@ -202,6 +290,17 @@ class TrackReviewApiIntegrationTest extends IntegrationTestSupport {
 			? java.util.Map.of("review", text) : java.util.Map.of("review", text, "isPublic", isPublic));
 		return mockMvc.perform(put("/api/tracks/{id}/rating/review", trackId).header(HttpHeaders.AUTHORIZATION, who.bearer())
 			.contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	private void tags(TestUser who, String names, Boolean isPublic) throws Exception {
+		mockMvc.perform(put("/api/tracks/{id}/tags", trackId).header(HttpHeaders.AUTHORIZATION, who.bearer())
+				.contentType(MediaType.APPLICATION_JSON).content("{\"tags\":" + names + ",\"isPublic\":" + isPublic + "}"))
+			.andExpect(status().isOk());
+	}
+
+	private void deleteReview(TestUser who) throws Exception {
+		mockMvc.perform(delete("/api/tracks/{id}/rating/review", trackId).header(HttpHeaders.AUTHORIZATION, who.bearer()))
+			.andExpect(status().isNoContent());
 	}
 
 	private ResultActions reviews(TestUser viewer, String sort) throws Exception {

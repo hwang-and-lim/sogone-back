@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.example.sogone.rating.dto.UserRatingItem;
 import org.example.sogone.rating.dto.UserRatingSort;
+import org.example.sogone.tag.dto.TagSummary;
 import org.example.sogone.user.dto.UserSummary;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -44,7 +45,8 @@ public class UserRatingQueryRepository {
 			       u.id AS user_id, u.nickname, u.profile_image_url,
 			       c.apple_id, %s,
 			       CASE WHEN CAST(:viewerId AS BIGINT) IS NULL THEN false
-			            ELSE EXISTS (SELECT 1 FROM review_likes l WHERE l.%s = r.id AND l.user_id = :viewerId) END AS liked
+			            ELSE EXISTS (SELECT 1 FROM review_likes l WHERE l.%s = r.id AND l.user_id = :viewerId) END AS liked,
+			       %s
 			FROM %s r
 			JOIN users u ON u.id = r.user_id
 			%s
@@ -53,7 +55,8 @@ public class UserRatingQueryRepository {
 			  %s
 			ORDER BY %s
 			LIMIT :limit OFFSET :offset
-			""".formatted(catalogColumns, target.likeColumn, target.ratingTable, catalogJoin, reviewFilter(reviewOnly, owner, "r."), order);
+			""".formatted(catalogColumns, target.likeColumn, target.tagColumnsSql("r"), target.ratingTable, catalogJoin,
+			reviewFilter(target, reviewOnly, owner), order);
 
 		return jdbc.query(sql, params(ownerId, score).addValue("viewerId", viewerId)
 			.addValue("limit", limit).addValue("offset", offset), (rs, n) -> toItem(rs, target, owner));
@@ -61,8 +64,8 @@ public class UserRatingQueryRepository {
 
 	public long count(RatingTarget target, Long ownerId, Integer score, boolean owner, boolean reviewOnly) {
 		Long count = jdbc.queryForObject("SELECT count(*) FROM " + target.ratingTable
-				+ " WHERE user_id = :ownerId AND (CAST(:score AS INT) IS NULL OR score = :score) "
-				+ reviewFilter(reviewOnly, owner, ""),
+				+ " r WHERE r.user_id = :ownerId AND (CAST(:score AS INT) IS NULL OR r.score = :score) "
+				+ reviewFilter(target, reviewOnly, owner),
 			params(ownerId, score), Long.class);
 		return count == null ? 0 : count;
 	}
@@ -79,13 +82,13 @@ public class UserRatingQueryRepository {
 		return counts;
 	}
 
-	/** 리뷰만: 리뷰가 있고, 남이 보면 공개·정상인 것만 */
-	private static String reviewFilter(boolean reviewOnly, boolean owner, String alias) {
+	/** 리뷰만: 글이나 태그가 있고, 남이 보면 공개·정상인 것만 */
+	private static String reviewFilter(RatingTarget target, boolean reviewOnly, boolean owner) {
 		if (!reviewOnly) {
 			return "";
 		}
-		return owner ? "AND " + alias + "review IS NOT NULL"
-			: "AND " + alias + "review IS NOT NULL AND " + alias + "is_public = true AND " + alias + "review_status = 'NORMAL'";
+		String hasReview = "AND " + target.hasReviewSql("r");
+		return owner ? hasReview : hasReview + " AND r.is_public = true AND r.review_status = 'NORMAL'";
 	}
 
 	private UserRatingItem toItem(ResultSet rs, RatingTarget target, boolean owner) throws SQLException {
@@ -107,6 +110,7 @@ public class UserRatingQueryRepository {
 			new UserSummary(rs.getLong("user_id"), rs.getString("nickname"), rs.getString("profile_image_url")),
 			rs.getInt("score"),
 			visibleReview ? rs.getString("review") : null,
+			visibleReview ? TagSummary.fromArrays(rs) : List.of(),
 			rs.getBoolean("is_public"),
 			rs.getInt("like_count"),
 			rs.getBoolean("liked"),
