@@ -158,6 +158,16 @@ public class RecommendationRepository {
 			(rs, n) -> new DailyPick(rs.getInt("position"), rs.getLong("track_id"), rs.getString("reason_text")));
 	}
 
+	/** 정해진 뒤에 평가(리뷰)했거나 인생곡에 넣은 곡을 뺀다. @return 뺀 곡 수 */
+	public int deleteKnownDailyPicks(Long userId, LocalDate date) {
+		return jdbc.update("""
+				DELETE FROM daily_picks d
+				WHERE d.user_id = :userId AND d.pick_date = :date
+				  AND (EXISTS (SELECT 1 FROM track_ratings r WHERE r.user_id = d.user_id AND r.track_id = d.track_id)
+				    OR EXISTS (SELECT 1 FROM user_favorite_tracks f WHERE f.user_id = d.user_id AND f.track_id = d.track_id))
+				""", Map.of("userId", userId, "date", date));
+	}
+
 	/** 같은 날짜가 이미 있으면 그대로 둔다 (동시에 만들어도 하나만) */
 	public void insertDailyPick(Long userId, LocalDate date, DailyPick pick) {
 		jdbc.update("""

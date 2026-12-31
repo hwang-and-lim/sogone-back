@@ -17,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 추천 후보 (recommendation_candidates) 계산용 후보군 조회·저장, 노출할 곡 뽑기.
- * 평가한 곡·피드백한 곡·들어볼래요에 담은 곡·내려간 곡은 계산할 때도, 뽑을 때도 뺀다
+ * 평가(리뷰)한 곡·인생곡(온보딩에서 고른 곡)·피드백한 곡·들어볼래요에 담은 곡·내려간 곡은 계산할 때도, 뽑을 때도 뺀다
  */
 @Repository
 @RequiredArgsConstructor
@@ -26,6 +26,7 @@ public class CandidateRepository {
 	static final String EXCLUDED = """
 		t.available
 		AND NOT EXISTS (SELECT 1 FROM track_ratings r WHERE r.user_id = :userId AND r.track_id = t.id)
+		AND NOT EXISTS (SELECT 1 FROM user_favorite_tracks ft WHERE ft.user_id = :userId AND ft.track_id = t.id)
 		AND NOT EXISTS (SELECT 1 FROM rec_feedback f WHERE f.user_id = :userId AND f.track_id = t.id)
 		AND NOT EXISTS (SELECT 1 FROM wishlist_items w WHERE w.user_id = :userId AND w.track_id = t.id)
 		""";
