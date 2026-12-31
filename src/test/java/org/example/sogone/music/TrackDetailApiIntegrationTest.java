@@ -216,6 +216,34 @@ class TrackDetailApiIntegrationTest extends IntegrationTestSupport {
 		getTrack(null).andExpect(jsonPath("$.data.myTags", hasSize(0)));
 	}
 
+	@Test
+	void 많이_붙은_태그는_단_사람이_많은_순으로_최대_5개_온다() throws Exception {
+		TestUser a = newUser(), b = newUser(), secret = newUser(), blinded = newUser();
+		getTrack(null).andExpect(jsonPath("$.data.topTags", hasSize(0)));   // 저장, 아직 태그 없음
+		for (TestUser user : List.of(a, b, secret, blinded)) {
+			mockMvc.perform(put("/api/tracks/{id}/rating", trackId).header(HttpHeaders.AUTHORIZATION, user.bearer())
+				.contentType(MediaType.APPLICATION_JSON).content("{\"score\":8}")).andExpect(status().isOk());
+		}
+		String many = "많이" + trackId, merged = "묶임" + trackId, hidden = "숨길" + trackId;
+		saveTags(a, "\"%s\",\"가%s\",\"나%s\",\"다%s\",\"%s\"".formatted(many, trackId, trackId, trackId, hidden));
+		saveTags(b, "\"%s\",\"%s\",\"라%s\",\"마%s\",\"%s\"".formatted(many, merged, trackId, trackId, hidden));
+		saveTags(secret, "\"비밀" + trackId + "\"");
+		saveTags(blinded, "\"가려짐" + trackId + "\"");
+		jdbcTemplate.update("UPDATE tags SET status = 'HIDDEN' WHERE name = ?", hidden);
+		jdbcTemplate.update("UPDATE tags SET canonical_tag_id = (SELECT id FROM tags WHERE name = ?) WHERE name = ?",
+			many, merged);   // b는 대표·묶인 태그를 둘 다 달았지만 한 사람으로 센다
+		jdbcTemplate.update("UPDATE track_ratings SET is_public = false WHERE user_id = ?", secret.id());
+		jdbcTemplate.update("UPDATE track_ratings SET review_status = 'BLINDED' WHERE user_id = ?", blinded.id());
+
+		getTrack(null)
+			.andExpect(jsonPath("$.data.topTags", hasSize(5)))
+			.andExpect(jsonPath("$.data.topTags[0].id").isNumber())
+			.andExpect(jsonPath("$.data.topTags[0].name").value(many))
+			.andExpect(jsonPath("$.data.topTags[0].count").value(2))
+			.andExpect(jsonPath("$.data.topTags[1:].name").value(containsInAnyOrder(
+				"가" + trackId, "나" + trackId, "다" + trackId, "라" + trackId)));
+	}
+
 	private void saveTags(TestUser user, String names) throws Exception {
 		mockMvc.perform(put("/api/tracks/{id}/tags", trackId).header(HttpHeaders.AUTHORIZATION, user.bearer())
 			.contentType(MediaType.APPLICATION_JSON).content("{\"tags\":[" + names + "]}")).andExpect(status().isOk());

@@ -18,7 +18,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
-/** 태그 추천 칩·자동완성 (로그인), 태그의 곡 (공개) */
+/** 태그 추천 칩·자동완성·태그 하나 (로그인), 태그의 곡 (공개) */
 @Tag(name = "7. 태그")
 @RestController
 @RequiredArgsConstructor
@@ -36,6 +36,12 @@ public class TagController {
 	@GetMapping("/api/tags/autocomplete")
 	public ResponseEntity<ApiResponse<List<TagChip>>> autocomplete(@RequestParam String q) {
 		return ResponseEntity.ok(ApiResponse.ok(tagQueryService.autocomplete(q)));
+	}
+
+	@Operation(summary = "태그 하나")
+	@GetMapping("/api/tags/{tagId}")
+	public ResponseEntity<ApiResponse<TagChip>> tag(@PathVariable Long tagId) {
+		return ResponseEntity.ok(ApiResponse.ok(tagQueryService.getTag(tagId)));
 	}
 
 	@Operation(summary = "태그의 곡")

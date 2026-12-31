@@ -10,6 +10,7 @@ import org.example.sogone.music.dto.RatingSummary;
 import org.example.sogone.music.dto.TrackCard;
 import org.example.sogone.tag.dto.TagChip;
 import org.example.sogone.tag.dto.TagTrackItem;
+import org.example.sogone.tag.dto.TopTag;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -40,6 +41,26 @@ public class TagQueryRepository {
 				WHERE tt.track_id = :trackId AND tt.user_id <> :userId
 				GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT :limit
 				""", Map.of("trackId", trackId, "userId", excludeUserId, "limit", limit), Long.class);
+	}
+
+	/**
+	 * 곡에 많이 붙은 태그: 단 사람 수 많은 순. 자유 태그도 나오고, 묶인 태그는 대표 태그로 센다.
+	 * 나만 보기·가려진 리뷰의 태그는 다른 사람에게 보이면 안 되므로 세지 않는다
+	 */
+	public List<TopTag> findTopTags(Long trackId, int limit) {
+		return jdbc.query("""
+				SELECT c.id, c.name, count(DISTINCT tt.user_id) AS users
+				FROM track_tags tt
+				JOIN track_ratings r ON r.user_id = tt.user_id AND r.track_id = tt.track_id
+				                    AND r.is_public = true AND r.review_status = 'NORMAL'
+				JOIN tags g ON g.id = tt.tag_id AND g.status = 'ACTIVE'
+				JOIN tags c ON c.id = COALESCE(g.canonical_tag_id, g.id) AND c.status = 'ACTIVE'
+				WHERE tt.track_id = :trackId
+				GROUP BY c.id, c.name
+				ORDER BY users DESC, c.id
+				LIMIT :limit
+				""", Map.of("trackId", trackId, "limit", limit),
+			(rs, n) -> new TopTag(rs.getLong("id"), rs.getString("name"), rs.getInt("users")));
 	}
 
 	/** 칩 후보 2: 이 장르에서 자주 쓰인 태그 (tag_stats 장르 행) */
@@ -110,10 +131,12 @@ public class TagQueryRepository {
 			(rs, n) -> new TagChip(rs.getLong("id"), rs.getString("name"), rs.getString("category")));
 	}
 
-	/** 활성 태그인지 (태그의 곡 목록 대상) */
-	public Optional<Long> findActiveTag(Long tagId) {
-		return jdbc.query("SELECT id FROM tags WHERE id = :id AND status = 'ACTIVE'", Map.of("id", tagId),
-			(rs, n) -> rs.getLong("id")).stream().findFirst();
+	/** 활성 태그 (숨김·은퇴 태그면 empty) */
+	public Optional<TagChip> findActiveTag(Long tagId) {
+		return jdbc.query("SELECT id, name, category FROM tags WHERE id = :id AND status = 'ACTIVE'",
+			Map.of("id", tagId),
+			(rs, n) -> new TagChip(rs.getLong("id"), rs.getString("name"), rs.getString("category")))
+			.stream().findFirst();
 	}
 
 	/** 태그(+이 태그로 묶인 태그)가 달린 곡: 단 사람 수 많은 순, 같으면 평가 수 */
