@@ -161,6 +161,42 @@ class RecommendationApiIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 온보딩에서_고른_곡은_추천에_나오지_않는다() throws Exception {
+		addFavorite(b);
+		prepareCandidates();
+		assertThat(jdbcTemplate.queryForList("SELECT track_id FROM recommendation_candidates WHERE user_id = ?",
+			Long.class, user.id())).contains(trackId(c)).doesNotContain(trackId(b));
+
+		// 후보를 만든 뒤에 인생곡으로 넣은 곡도 바로 빠진다
+		addFavorite(c);
+		JsonNode home = home(user);
+		assertThat(home.path("sections").isEmpty()).isTrue();
+		assertThat(home.path("today").path("items").isEmpty()).isTrue();
+	}
+
+	@Test
+	void 오늘의_추천_곡을_평가하면_그_곡만_다른_곡으로_바뀐다() throws Exception {
+		saveTrack("F");
+		saveTrack("G");
+		prepareCandidates();
+		List<String> before = appleIds(home(user).path("today"));
+		assertThat(before).hasSize(3);
+
+		rate(user, before.get(1), 8);
+
+		List<String> after = appleIds(home(user).path("today"));
+		assertThat(after).hasSize(3).doesNotHaveDuplicates().doesNotContain(before.get(1));
+		assertThat(after.get(0)).isEqualTo(before.get(0));
+		assertThat(after.get(2)).isEqualTo(before.get(2));
+	}
+
+	private void addFavorite(String appleId) {
+		jdbcTemplate.update("""
+			INSERT INTO user_favorite_tracks (user_id, track_id, position, source)
+			VALUES (?, ?, 1, 'ONBOARDING_SUGGEST')""", user.id(), trackId(appleId));
+	}
+
+	@Test
 	void 비슷한_곡_섹션은_기준_곡과_제목을_준다_장르_섹션은_장르를_준다() throws Exception {
 		jdbcTemplate.update("""
 			INSERT INTO similar_tracks (source, track_id, similar_track_id, similarity, computed_at)
