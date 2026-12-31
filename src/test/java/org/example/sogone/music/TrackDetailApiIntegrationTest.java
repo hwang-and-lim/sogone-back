@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
@@ -193,6 +194,31 @@ class TrackDetailApiIntegrationTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.data.myRating.id").isNumber());
 		// 비로그인 조회에는 다른 사람의 평가가 내 별점으로 붙지 않는다
 		getTrack(null).andExpect(jsonPath("$.data.myRating").value(nullValue()));
+	}
+
+	@Test
+	void 로그인하면_이_곡에_내가_단_태그가_오고_그대로_다시_저장할_수_있다() throws Exception {
+		TestUser me = newUser(), other = newUser();
+		getTrack(me.token()).andExpect(jsonPath("$.data.myTags", hasSize(0)));   // 저장, 아직 태그 없음
+		String hidden = "숨길" + trackId;
+		for (TestUser user : List.of(me, other)) {
+			mockMvc.perform(put("/api/tracks/{id}/rating", trackId).header(HttpHeaders.AUTHORIZATION, user.bearer())
+				.contentType(MediaType.APPLICATION_JSON).content("{\"score\":8}")).andExpect(status().isOk());
+		}
+		saveTags(me, "\"드라이브\",\"새벽감성\",\"" + hidden + "\"");
+		saveTags(other, "\"운동\"");
+		jdbcTemplate.update("UPDATE tags SET status = 'HIDDEN' WHERE name = ?", hidden);
+
+		getTrack(me.token())
+			.andExpect(jsonPath("$.data.myTags[*].name").value(containsInAnyOrder("드라이브", "새벽감성")))
+			.andExpect(jsonPath("$.data.myTags[0].id").isNumber());
+		saveTags(me, "\"드라이브\",\"새벽감성\"");
+		getTrack(null).andExpect(jsonPath("$.data.myTags", hasSize(0)));
+	}
+
+	private void saveTags(TestUser user, String names) throws Exception {
+		mockMvc.perform(put("/api/tracks/{id}/tags", trackId).header(HttpHeaders.AUTHORIZATION, user.bearer())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"tags\":[" + names + "]}")).andExpect(status().isOk());
 	}
 
 	/* ========================= 헬퍼 ========================= */

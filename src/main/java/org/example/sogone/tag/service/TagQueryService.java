@@ -26,17 +26,17 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class TagQueryService {
-	public static final int CHIP_COUNT = 8;
+	public static final int CHIP_COUNT = 30;
 	public static final int AUTOCOMPLETE_COUNT = 10;
-	private static final int CANDIDATES_PER_SOURCE = 30;   // 칩에 못 나오는 태그를 걸러도 8개가 차도록 넉넉히
+	private static final int CANDIDATES_PER_SOURCE = 100;   // 칩에 못 나오는 태그를 걸러도 앞 순서가 차도록 넉넉히
 
 	private final TagQueryRepository tagQueryRepository;
 	private final TagRepository tagRepository;
 	private final ReviewRepository reviewRepository;
 
 	/**
-	 * 추천 칩 최대 8개: ① 이 곡에 다른 사람이 많이 단 태그 → ② 곡 대표 장르의 인기 태그 → ③ 내가 자주 쓰는 태그.
-	 * DB에 없는 곡이면 ①② 없이 ③만 (Apple을 부르지 않는다)
+	 * 추천 칩 최대 30개: ① 이 곡에 다른 사람이 많이 단 태그 → ② 곡 대표 장르의 인기 태그 → ③ 내가 자주 쓰는 태그
+	 * → ④ 남은 자리는 공식 태그. DB에 없는 곡이면 ①② 없이 ③④만 (Apple을 부르지 않는다)
 	 */
 	public List<TagChip> suggestions(Long userId, String trackAppleId) {
 		Set<Long> ordered = new LinkedHashSet<>();
@@ -48,6 +48,7 @@ public class TagQueryService {
 				ordered.addAll(tagQueryRepository.topTagIdsInGenre(genreId, CANDIDATES_PER_SOURCE)));
 		});
 		ordered.addAll(tagQueryRepository.topTagIdsOfUser(userId, CANDIDATES_PER_SOURCE));
+		ordered.addAll(tagQueryRepository.topOfficialTagIds(CHIP_COUNT));
 
 		Map<Long, TagChip> eligible = tagQueryRepository.findChipEligible(ordered);
 		List<TagChip> chips = new ArrayList<>();

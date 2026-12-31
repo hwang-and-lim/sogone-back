@@ -6,6 +6,7 @@ import java.util.List;
 import org.example.sogone.music.entity.Track;
 import org.example.sogone.music.entity.TrackArtist;
 import org.example.sogone.music.entity.TrackGenre;
+import org.example.sogone.tag.dto.TagSummary;
 
 public record TrackResponse(
 	Long id,
@@ -29,6 +30,8 @@ public record TrackResponse(
 	RatingDetail rating,
 	// 내 평가 (평가하지 않았거나 비로그인이면 null)
 	MyRating myRating,
+	// 이 곡에 내가 단 태그 (없거나 비로그인이면 빈 목록)
+	List<TagSummary> myTags,
 	// Apple에서 내려간 곡이면 false. 평가 기록은 보여 주고 미리듣기·링크는 null
 	boolean available,
 	// true: Apple 장애·한도 초과로 DB에 있는 정보만으로 응답함 (일부 정보가 비어 있을 수 있음)
@@ -37,9 +40,10 @@ public record TrackResponse(
 	/**
 	 * @param rating   별점 통계 (track_stats)
 	 * @param myRating 내 평가 (없으면 null)
+	 * @param myTags   이 곡에 내가 단 태그
 	 */
 	public static TrackResponse from(Track track, List<TrackArtist> artists, List<TrackGenre> genres,
-		RatingDetail rating, MyRating myRating) {
+		RatingDetail rating, MyRating myRating, List<TagSummary> myTags) {
 		boolean available = track.isAvailable();
 		return new TrackResponse(
 			track.getId(),
@@ -60,6 +64,7 @@ public record TrackResponse(
 			available ? StreamingLinks.of(track.getTitle(), track.getArtistDisplayName(), track.getAppleUrl()) : null,
 			rating,
 			myRating,
+			myTags,
 			available,
 			false
 		);
@@ -69,6 +74,6 @@ public record TrackResponse(
 	public TrackResponse asPartial() {
 		return new TrackResponse(id, appleId, title, artistDisplayName, durationMs, discNumber, trackNumber,
 			releaseDate, composer, contentRating, previewUrl, appleMusicUrl, album, artists, genres, links, rating, myRating,
-			available, true);
+			myTags, available, true);
 	}
 }
