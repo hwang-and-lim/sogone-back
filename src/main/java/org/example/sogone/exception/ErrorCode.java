@@ -20,6 +20,7 @@ public enum ErrorCode {
 	NOT_VERIFY_EMAIL(HttpStatus.BAD_REQUEST, "인증되지 않은 이메일입니다."),
 	NO_MATCH_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호가 일치하지 않습니다."),
 	NO_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호로 가입한 계정이 아닙니다."),
+	INVALID_IMAGE(HttpStatus.BAD_REQUEST, "JPG나 PNG 이미지만 올릴 수 있습니다."),
 	INVALID_TAG(HttpStatus.BAD_REQUEST, "사용할 수 없는 태그입니다."),
 	CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 팔로우할 수 없습니다."),
 	CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),
@@ -75,6 +76,9 @@ public enum ErrorCode {
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 존재하는 이메일입니다."),
 	DATA_CONFLICT(HttpStatus.CONFLICT, "요청이 충돌되었습니다."),
 
+	// 413
+	FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "파일이 너무 큽니다. 10MB까지 올릴 수 있습니다."),
+
 	// 415
 	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 Content-Type입니다."),
 
@@ -106,6 +110,7 @@ public enum ErrorCode {
 			case 403 -> ErrorCode.FORBIDDEN;
 			case 404 -> ErrorCode.NOT_FOUND;
 			case 405 -> ErrorCode.METHOD_NOT_ALLOWED;
+			case 413 -> ErrorCode.FILE_TOO_LARGE;
 			case 415 -> ErrorCode.UNSUPPORTED_MEDIA_TYPE;
 			case 429 -> ErrorCode.TOO_MANY_REQUESTS;
 			default -> ErrorCode.INTERNAL_SERVER_ERROR;

@@ -39,6 +39,8 @@ import tools.jackson.databind.ObjectMapper;
 	"spring.mail.password=test",
 	"spring.data.redis.port=6379",   // 실제 접속 정보는 Testcontainers가 넣는다. .env가 없는 CI에서 숫자 변환 오류를 막는 값
 	"spring.data.redis.password=",
+	// 로컬 .env에 실제 키가 있어도 테스트가 저장소를 부르지 않게 비운다
+	"image-storage.endpoint=",
 	"apple.music.team-id=TESTTEAM00",
 	"apple.music.key-id=TESTKEY000",
 	// 재시도 대기를 줄여 테스트 시간을 아끼고, 통계는 테스트가 직접 flush하도록 자동 반영 주기를 길게 둔다

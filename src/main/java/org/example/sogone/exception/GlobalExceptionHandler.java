@@ -12,6 +12,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -53,6 +55,13 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<ApiResponse<ErrorResponse>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
 		log.error("MethodArgumentTypeMismatchException : ", e);
 		return error(ErrorCode.INVALID_INPUT, e.getName() + ": 형식이 올바르지 않습니다.");
+	}
+
+	/** 파일 업로드 요청이 깨졌거나 크기 한도를 넘음 */
+	@ExceptionHandler(MultipartException.class)
+	public ResponseEntity<ApiResponse<ErrorResponse>> handleMultipart(MultipartException e) {
+		log.warn("MultipartException : {}", e.getMessage());
+		return error(e instanceof MaxUploadSizeExceededException ? ErrorCode.FILE_TOO_LARGE : ErrorCode.INVALID_INPUT);
 	}
 
 	@ExceptionHandler(Exception.class)
