@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 public class SimilarTrackController {
 	private final SimilarTrackService similarTrackService;
 
-	/** 비슷한 곡 (공개): CF 결과 먼저, 남는 자리는 내용 기반 */
+	/** 비슷한 곡 (공개): CF → 내용 기반 → 같은 아티스트·장르 순 */
 	@Operation(summary = "비슷한 곡")
 	@GetMapping("/api/tracks/{appleId}/similar")
 	public ResponseEntity<ApiResponse<List<SimilarTrackItem>>> similar(
