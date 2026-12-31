@@ -17,7 +17,7 @@ public class SimilarTrackService {
 
 	private final SimilarTrackRepository similarTrackRepository;
 
-	/** 계산된 결과가 없는 곡(평가 없음·DB에 없음)은 빈 목록 */
+	/** 계산된 결과가 모자라면 같은 아티스트·장르의 저장된 곡으로 채운다. DB에 없는 곡은 빈 목록 */
 	public List<SimilarTrackItem> getSimilar(String appleId, int size) {
 		if (size < 1) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);

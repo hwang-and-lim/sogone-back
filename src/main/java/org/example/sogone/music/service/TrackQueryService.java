@@ -14,6 +14,7 @@ import org.example.sogone.music.repository.TrackGenreRepository;
 import org.example.sogone.music.repository.RatingQueryRepository;
 import org.example.sogone.music.repository.TrackRepository;
 import org.example.sogone.tag.repository.TagRepository;
+import org.example.sogone.taste.service.SimilarTrackService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,11 +24,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class TrackQueryService {
+	private static final int SIMILAR_SIZE = 10;
+
 	private final TrackRepository trackRepository;
 	private final TrackArtistRepository trackArtistRepository;
 	private final TrackGenreRepository trackGenreRepository;
 	private final RatingQueryRepository ratingQueryRepository;
 	private final TagRepository tagRepository;
+	private final SimilarTrackService similarTrackService;
 
 	/**
 	 * DB의 곡 + 완전성. 앨범 상세로만 저장된 곡은 track_artists가 비어 있어 불완전하다
@@ -50,6 +54,7 @@ public class TrackQueryService {
 		MyRating myRating = ratingQueryRepository.findMyTrackRating(userId, track.getId()).orElse(null);
 
 		return TrackResponse.from(track, artists, genres, rating, myRating,
-			tagRepository.findMyActiveTags(userId, track.getId()));
+			tagRepository.findMyActiveTags(userId, track.getId()),
+			similarTrackService.getSimilar(track.getAppleId(), SIMILAR_SIZE));
 	}
 }
