@@ -50,6 +50,17 @@ class AppleMusicApiRequestTest {
 	}
 
 	@Test
+	void 여러_곡은_ids로_한_번에_요청한다() {
+		server.expect(requestTo(BASE_URL + "/v1/catalog/kr/songs?ids=1%2C2&include=albums%2Cartists&l=ko-KR"))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess("{\"data\":[]}", MediaType.APPLICATION_JSON));
+
+		api.tracks("kr", "1,2", "albums,artists", "ko-KR");
+
+		server.verify();
+	}
+
+	@Test
 	void 검색은_offset이_없으면_쿼리에서_뺀다() {
 		server.expect(requestTo(BASE_URL + "/v1/catalog/kr/search?term=newjeans&types=songs&limit=5&l=ko-KR"))
 			.andExpect(method(HttpMethod.GET))

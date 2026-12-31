@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import org.example.sogone.outbox.OutboxEventTypes;
+import org.example.sogone.outbox.ArtistTracksEvents;
 import org.example.sogone.outbox.OutboxRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,7 @@ public class OnboardingService {
 
 	private final OnboardingRepository onboardingRepository;
 	private final OutboxRepository outboxRepository;
+	private final ArtistTracksEvents artistTracksEvents;
 	private final ArtistFollowRepository artistFollowRepository;
 	private final AppleMusicClient appleMusicClient;
 	private final CatalogEnsureService catalogEnsureService;
@@ -132,6 +134,8 @@ public class OnboardingService {
 			onboardingRepository.markOnboarded(userId);
 			outboxRepository.append("USER", userId, OutboxEventTypes.ONBOARDING_COMPLETED,
 				"{\"userId\":%d}".formatted(userId));   // 추천 후보 계산 요청
+			// 고른 아티스트의 인기곡을 저장하며 추천을 늘려 간다 (먼저 있는 곡으로 홈을 보여 준다)
+			request.artistAppleIds().stream().distinct().forEach(id -> artistTracksEvents.requestForUser(id, userId));
 		});
 	}
 
