@@ -19,4 +19,27 @@ public enum RatingTarget {
 		this.likeColumn = likeColumn;
 		this.catalogTable = catalogTable;
 	}
+
+	/**
+	 * 리뷰로 보여 줄 평가인지 확인하는 SQL 조건: 글이 있거나 (곡이면) 보이는 태그가 달려 있다. 태그는 곡에만 달 수 있다
+	 * @param rating 평가 테이블 이름이나 별칭
+	 */
+	public String hasReviewSql(String rating) {
+		String hasText = rating + ".review IS NOT NULL";
+		return this == ALBUM ? hasText : "(" + hasText + " OR EXISTS (SELECT 1" + tagsFrom(rating) + "))";
+	}
+
+	/** 작성자가 이 곡에 단 보이는 태그의 id 배열(tag_ids)과 이름 배열(tag_names) 컬럼. 앨범이면 빈 배열 */
+	public String tagColumnsSql(String rating) {
+		if (this == ALBUM) {
+			return "ARRAY[]::bigint[] AS tag_ids, ARRAY[]::text[] AS tag_names";
+		}
+		String from = tagsFrom(rating) + " ORDER BY tt.created_at, g.id";
+		return "ARRAY(SELECT g.id" + from + ") AS tag_ids, ARRAY(SELECT g.name::text" + from + ") AS tag_names";
+	}
+
+	private static String tagsFrom(String rating) {
+		return " FROM track_tags tt JOIN tags g ON g.id = tt.tag_id WHERE tt.user_id = " + rating
+			+ ".user_id AND tt.track_id = " + rating + ".track_id AND g.status = 'ACTIVE'";
+	}
 }

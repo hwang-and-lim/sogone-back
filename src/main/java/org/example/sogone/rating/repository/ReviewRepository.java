@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.example.sogone.rating.dto.ReviewItem;
 import org.example.sogone.rating.dto.ReviewSort;
+import org.example.sogone.tag.dto.TagSummary;
 import org.example.sogone.user.dto.UserSummary;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -38,16 +39,34 @@ public class ReviewRepository {
 			Map.of("review", review, "isPublic", isPublic, "id", ratingId));
 	}
 
-	/** 리뷰만 비우고 그 리뷰의 좋아요도 지운다 (별점은 남김) */
+	/** 글만 비운다 (별점·태그·좋아요는 남김) */
 	public void clearReview(RatingTarget target, Long ratingId) {
-		jdbc.update("DELETE FROM review_likes WHERE " + target.likeColumn + " = :id", Map.of("id", ratingId));
-		jdbc.update("UPDATE " + target.ratingTable
-				+ " SET review = NULL, like_count = 0, updated_at = now() WHERE id = :id",
+		jdbc.update("UPDATE " + target.ratingTable + " SET review = NULL, updated_at = now() WHERE id = :id",
 			Map.of("id", ratingId));
 	}
 
+	/** 글도 태그도 없어져 더는 리뷰가 아닐 때 받은 좋아요를 지운다 */
+	public void clearLikes(RatingTarget target, Long ratingId) {
+		jdbc.update("DELETE FROM review_likes WHERE " + target.likeColumn + " = :id", Map.of("id", ratingId));
+		jdbc.update("UPDATE " + target.ratingTable + " SET like_count = 0 WHERE id = :id", Map.of("id", ratingId));
+	}
+
+	/** 태그를 바꿨을 때 고친 시각을 남긴다. isPublic이 null이면 공개 여부는 그대로 둔다 */
+	public void touch(RatingTarget target, Long ratingId, Boolean isPublic) {
+		jdbc.update("UPDATE " + target.ratingTable
+				+ " SET is_public = COALESCE(CAST(:isPublic AS boolean), is_public), updated_at = now() WHERE id = :id",
+			new MapSqlParameterSource().addValue("isPublic", isPublic).addValue("id", ratingId));
+	}
+
+	/** 이 사용자가 이 곡에 단 태그가 있는지. 앨범에는 태그를 달 수 없어 항상 false */
+	public boolean hasTags(RatingTarget target, Long userId, Long targetId) {
+		return target == RatingTarget.TRACK && Boolean.TRUE.equals(jdbc.queryForObject(
+			"SELECT EXISTS (SELECT 1 FROM track_tags WHERE user_id = :userId AND track_id = :targetId)",
+			Map.of("userId", userId, "targetId", targetId), Boolean.class));
+	}
+
 	/**
-	 * 리뷰 목록: 공개 + 정상 상태 + 리뷰가 있는 평가만, 내가 차단한 사용자는 뺀다
+	 * 리뷰 목록: 공개 + 정상 상태 + 글이나 태그가 있는 평가만, 내가 차단한 사용자는 뺀다
 	 * @param viewerId 보는 사용자 (비로그인이면 null → 차단 조건·likedByMe 없음)
 	 */
 	public List<ReviewItem> findReviews(RatingTarget target, Long targetId, ReviewSort sort, Long viewerId,
@@ -59,8 +78,9 @@ public class ReviewRepository {
 			SELECT r.id, r.score, r.review, r.like_count, r.updated_at,
 			       u.id AS user_id, u.nickname, u.profile_image_url,
 			       CASE WHEN CAST(:viewerId AS BIGINT) IS NULL THEN false
-			            ELSE EXISTS (SELECT 1 FROM review_likes l WHERE l.%s = r.id AND l.user_id = :viewerId) END AS liked
-			""".formatted(target.likeColumn) + visibleReviews(target) + " ORDER BY " + order + " LIMIT :limit OFFSET :offset";
+			            ELSE EXISTS (SELECT 1 FROM review_likes l WHERE l.%s = r.id AND l.user_id = :viewerId) END AS liked,
+			       %s
+			""".formatted(target.likeColumn, target.tagColumnsSql("r")) + visibleReviews(target) + " ORDER BY " + order + " LIMIT :limit OFFSET :offset";
 
 		return jdbc.query(sql, params(targetId, viewerId).addValue("limit", limit).addValue("offset", offset),
 			(rs, n) -> new ReviewItem(
@@ -68,6 +88,7 @@ public class ReviewRepository {
 				new UserSummary(rs.getLong("user_id"), rs.getString("nickname"), rs.getString("profile_image_url")),
 				rs.getInt("score"),
 				rs.getString("review"),
+				TagSummary.fromArrays(rs),
 				rs.getInt("like_count"),
 				rs.getBoolean("liked"),
 				toInstant(rs.getTimestamp("updated_at"))));
@@ -78,10 +99,10 @@ public class ReviewRepository {
 		return count == null ? 0 : count;
 	}
 
-	/** 좋아요를 누를 수 있는 리뷰(공개·정상·리뷰 있음)인지 확인하고 행을 잠근다. 아니면 empty */
+	/** 좋아요를 누를 수 있는 리뷰(공개·정상·글이나 태그 있음)인지 확인하고 행을 잠근다. 아니면 empty */
 	public Optional<Long> lockVisibleReview(RatingTarget target, Long ratingId) {
-		return jdbc.query("SELECT user_id FROM " + target.ratingTable
-				+ " WHERE id = :id AND review IS NOT NULL AND is_public = true AND review_status = 'NORMAL' FOR UPDATE",
+		return jdbc.query("SELECT r.user_id FROM " + target.ratingTable
+				+ " r WHERE r.id = :id AND " + target.hasReviewSql("r") + " AND r.is_public = true AND r.review_status = 'NORMAL' FOR UPDATE OF r",
 			Map.of("id", ratingId), (rs, n) -> rs.getLong("user_id")).stream().findFirst();
 	}
 
@@ -118,12 +139,12 @@ public class ReviewRepository {
 			FROM %s r
 			JOIN users u ON u.id = r.user_id
 			WHERE r.%s = :targetId
-			  AND r.review IS NOT NULL
+			  AND %s
 			  AND r.is_public = true
 			  AND r.review_status = 'NORMAL'
 			  AND (CAST(:viewerId AS BIGINT) IS NULL OR NOT EXISTS (
 			        SELECT 1 FROM user_blocks b WHERE b.blocker_id = :viewerId AND b.blocked_id = r.user_id))
-			""".formatted(target.ratingTable, target.targetColumn);
+			""".formatted(target.ratingTable, target.targetColumn, target.hasReviewSql("r"));
 	}
 
 	private MapSqlParameterSource params(Long targetId, Long viewerId) {

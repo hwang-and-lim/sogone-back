@@ -10,7 +10,7 @@ import java.util.List;
  * @param average     화면값 평균 (별점 1~10을 ÷2 한 0.5~5.0, 소수점 한 자리). 평가가 없으면 null
  * @param count       평가 수
  * @param histogram   별점 1~10 각각의 개수 (항상 10칸)
- * @param reviewCount 리뷰(글)가 있는 평가 수
+ * @param reviewCount 리뷰(글이나 태그)가 있는 평가 수
  */
 public record RatingDetail(
 	Double average,

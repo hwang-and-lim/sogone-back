@@ -62,13 +62,13 @@ public class ReviewService {
 		}
 
 		reviewRepository.writeReview(target, row.id(), review, isPublic);
-		if (!row.hasReview()) {
+		if (!row.hasReview() && !reviewRepository.hasTags(target, userId, targetId)) {   // 태그만 있어도 이미 세어져 있다
 			applyReviewCount(target, userId, targetId, +1);
 		}
 		return new RatingResponse(row.id(), row.score(), review, isPublic, summary(target, targetId), false);
 	}
 
-	/** 리뷰만 삭제 (별점은 남김) */
+	/** 글만 삭제 (별점·태그는 남김). 태그가 남아 있으면 계속 리뷰로 보인다 */
 	@Transactional
 	public void deleteReview(RatingTarget target, Long userId, String appleId) {
 		Long targetId = reviewRepository.findTargetId(target, appleId)
@@ -78,7 +78,10 @@ public class ReviewService {
 
 		if (row.hasReview()) {
 			reviewRepository.clearReview(target, row.id());
-			applyReviewCount(target, userId, targetId, -1);
+			if (!reviewRepository.hasTags(target, userId, targetId)) {
+				reviewRepository.clearLikes(target, row.id());
+				applyReviewCount(target, userId, targetId, -1);
+			}
 		}
 	}
 
