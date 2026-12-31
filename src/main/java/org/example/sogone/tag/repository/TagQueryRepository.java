@@ -62,6 +62,22 @@ public class TagQueryRepository {
 				""", Map.of("userId", userId, "limit", limit), Long.class);
 	}
 
+	/** 칩 후보 4: 칩에 나올 수 있는 공식 태그. 전체 사용 수(묶인 태그 포함) 많은 순, 같으면 id 순 */
+	public List<Long> topOfficialTagIds(int limit) {
+		return jdbc.queryForList("""
+				SELECT g.id FROM tags g
+				LEFT JOIN (
+				    SELECT COALESCE(m.canonical_tag_id, m.id) AS tag_id, sum(s.use_count) AS uses
+				    FROM tag_stats s JOIN tags m ON m.id = s.tag_id
+				    WHERE s.genre_id IS NULL
+				    GROUP BY 1
+				) u ON u.tag_id = g.id
+				WHERE g.is_official AND""" + " " + CHIP_ELIGIBLE + """
+				ORDER BY COALESCE(u.uses, 0) DESC, g.id
+				LIMIT :limit
+				""", Map.of("limit", limit), Long.class);
+	}
+
 	/** 후보 중 칩에 나올 수 있는 태그만 id → 칩 */
 	public Map<Long, TagChip> findChipEligible(Collection<Long> tagIds) {
 		Map<Long, TagChip> result = new HashMap<>();

@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -63,18 +64,55 @@ class TagQueryApiIntegrationTest extends IntegrationTestSupport {
 
 		suggestions(me, trackAppleId)
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.data[*].id").value(contains(onTrack1.intValue(), onTrack2.intValue(),
+			.andExpect(jsonPath("$.data[0:4].id").value(contains(onTrack1.intValue(), onTrack2.intValue(),
 				inGenre.intValue(), mine.intValue())))
+			// 남은 자리는 공식 태그로 채우고, 앞에 나온 태그는 다시 나오지 않는다
+			.andExpect(jsonPath("$.data", hasSize(greaterThan(4))))
+			.andExpect(jsonPath("$.data[4:].id", not(hasItem(onTrack1.intValue()))))
+			.andExpect(jsonPath("$.data[4:].id", not(hasItem(mine.intValue()))))
+			.andExpect(jsonPath("$.data[*].id", not(hasItem(free.intValue()))))
+			.andExpect(jsonPath("$.data[*].id", not(hasItem(hidden.intValue()))))
 			.andExpect(jsonPath("$.data[0].category").value("MOOD"));
 	}
 
 	@Test
-	void 칩은_최대_8개이고_DB에_없는_곡이면_내_태그만() throws Exception {
-		Long otherTrack = saveTrack("TQ3-" + key);
-		for (int i = 0; i < 10; i++) {
-			trackTag(me, otherTrack, officialTag("많은" + i));
+	void 기록이_없어도_공식_태그를_사용_많은_순으로_준다() throws Exception {
+		Long second = officialTag("공식나"), first = officialTag("공식가"), merged = tag("공식묶임" + key, false, first, "ACTIVE");
+		Long hidden = tag("공식숨김" + key, true, null, "HIDDEN"), notInChips = officialTag("칩제외");
+		jdbcTemplate.update("UPDATE tags SET show_in_chips = false WHERE id = ?", notInChips);
+		List<Long> tagIds = List.of(first, second, merged, hidden, notInChips);
+		stats(second, 1_000_000);
+		stats(first, 999_999);
+		stats(merged, 10);            // 묶인 태그의 사용 수를 더하면 first가 더 많다
+		stats(hidden, 5_000_000);
+		stats(notInChips, 5_000_000);
+		try {
+			for (String appleId : new String[] {trackAppleId, "unknown-" + key, null}) {
+				suggestions(me, appleId)
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.data[0:2].id").value(contains(first.intValue(), second.intValue())))
+					.andExpect(jsonPath("$.data", hasSize(allOf(greaterThan(2), lessThanOrEqualTo(30)))))
+					.andExpect(jsonPath("$.data[*].id", not(hasItem(hidden.intValue()))))
+					.andExpect(jsonPath("$.data[*].id", not(hasItem(notInChips.intValue()))));
+			}
+		} finally {
+			// 통계가 커서 다른 테스트의 순서에 끼어들지 않게 지운다
+			tagIds.forEach(id -> jdbcTemplate.update("DELETE FROM tag_stats WHERE tag_id = ?", id));
 		}
-		suggestions(me, "unknown-" + key).andExpect(jsonPath("$.data", hasSize(8)));
+	}
+
+	@Test
+	void 칩은_최대_30개이고_DB에_없는_곡이면_내_태그가_먼저_나온다() throws Exception {
+		Long otherTrack = saveTrack("TQ3-" + key);
+		List<Integer> mine = new ArrayList<>();
+		for (int i = 0; i < 10; i++) {
+			Long tagId = officialTag("많은" + i);
+			trackTag(me, otherTrack, tagId);
+			mine.add(tagId.intValue());
+		}
+		suggestions(me, "unknown-" + key)
+			.andExpect(jsonPath("$.data", hasSize(30)))
+			.andExpect(jsonPath("$.data[0:10].id").value(containsInAnyOrder(mine.toArray())));
 	}
 
 	/* ========================= 자동완성 ========================= */
@@ -127,8 +165,8 @@ class TagQueryApiIntegrationTest extends IntegrationTestSupport {
 	/* ========================= 헬퍼 ========================= */
 
 	private org.springframework.test.web.servlet.ResultActions suggestions(TestUser who, String appleId) throws Exception {
-		return mockMvc.perform(get("/api/tags/suggestions").param("trackAppleId", appleId)
-			.header(HttpHeaders.AUTHORIZATION, who.bearer()));
+		var request = get("/api/tags/suggestions").header(HttpHeaders.AUTHORIZATION, who.bearer());
+		return mockMvc.perform(appleId == null ? request : request.param("trackAppleId", appleId));
 	}
 
 	private Long officialTag(String name) {
