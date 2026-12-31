@@ -68,11 +68,17 @@ public class TagQueryService {
 		return tagQueryRepository.autocomplete(escaped + "%", AUTOCOMPLETE_COUNT);
 	}
 
+	/** 활성 태그 하나. 없거나 숨김·은퇴 태그면 404 TAG_NOT_FOUND */
+	public TagChip getTag(Long tagId) {
+		return tagQueryRepository.findActiveTag(tagId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.TAG_NOT_FOUND));
+	}
+
 	public PageResponse<TagTrackItem> tagTracks(Long tagId, int page, int size) {
 		if (page < 0) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
-		tagQueryRepository.findActiveTag(tagId).orElseThrow(() -> new BusinessException(ErrorCode.TAG_NOT_FOUND));
+		getTag(tagId);
 		int safeSize = Math.min(Math.max(size, 1), PageResponse.MAX_SIZE);
 		return PageResponse.of(tagQueryRepository.findTagTracks(tagId, safeSize, (long)page * safeSize),
 			page, safeSize, tagQueryRepository.countTagTracks(tagId));
