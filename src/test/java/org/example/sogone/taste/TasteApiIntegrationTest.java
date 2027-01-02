@@ -190,6 +190,8 @@ class TasteApiIntegrationTest extends IntegrationTestSupport {
 		String far = saveTrack("F", "o2-" + key, 1980);
 		String gone = saveTrack("G", "o3-" + key, 2010);
 		jdbcTemplate.update("UPDATE tracks SET available = FALSE WHERE apple_id = ?", gone);
+		String instrumental = saveTrack("I", "me-" + key, 2010);
+		jdbcTemplate.update("UPDATE tracks SET title = '노래 (Instrumental)' WHERE apple_id = ?", instrumental);
 		String sameSong = saveTrack("X", "me-" + key, 2010);
 		jdbcTemplate.update("UPDATE tracks SET title = '곡 m' WHERE apple_id = ?", sameSong);
 		jdbcTemplate.update("UPDATE tracks SET title = '곡 M' WHERE apple_id = ?", me);

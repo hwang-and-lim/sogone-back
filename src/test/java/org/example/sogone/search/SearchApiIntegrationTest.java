@@ -150,6 +150,26 @@ class SearchApiIntegrationTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.data.totalElements").value(3));
 	}
 
+	@Test
+	void 반주_버전은_숨기고_검색어에_inst가_있으면_보여_준다() throws Exception {
+		String song = saveTrack("노래 " + key);
+		String inst = saveTrack("노래 " + key + " (Inst.)");
+		CatalogTrack appleSong = appleTrack("AS" + key, "다른 노래 " + key);
+		CatalogTrack appleMr = appleTrack("AM" + key, "다른 노래 " + key + " (Melody MR)");
+		CatalogSearchResult apple = new CatalogSearchResult(List.of(), List.of(appleSong, appleMr), List.of());
+		given(appleMusicClient.search(key)).willReturn(apple);
+		given(appleMusicClient.searchByType(key, CatalogSearchType.SONGS, 25, 0)).willReturn(apple);
+		String withInst = key + " (inst";
+		given(appleMusicClient.searchByType(withInst, CatalogSearchType.SONGS, 25, 0)).willReturn(apple);
+
+		search(null, "q", key).andExpect(jsonPath("$.data.tracks[*].appleId").value(contains(song, "AS" + key)));
+		search(null, "q", key, "type", "TRACK")
+			.andExpect(jsonPath("$.data.content[*].appleId").value(contains(song, "AS" + key)))
+			.andExpect(jsonPath("$.data.totalElements").value(2));
+		search(null, "q", withInst, "type", "TRACK")
+			.andExpect(jsonPath("$.data.content[*].appleId").value(contains(inst, "AS" + key, "AM" + key)));
+	}
+
 	/* ========================= 종류별 검색 ========================= */
 
 	@Test
