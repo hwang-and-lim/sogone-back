@@ -10,6 +10,7 @@ import java.util.Set;
 import org.example.sogone.exception.BusinessException;
 import org.example.sogone.external.appleMusic.AppleMusicClient;
 import org.example.sogone.external.appleMusic.CatalogTrack;
+import org.example.sogone.music.InstrumentalTitles;
 import org.example.sogone.music.repository.CatalogUpsertRepository;
 import org.example.sogone.music.repository.GenreQueryRepository;
 import org.example.sogone.music.service.CatalogEnsureService;
@@ -61,6 +62,7 @@ public class GenreTrackSeeder {
 			try {
 				Optional<CatalogTrack> track = appleMusicClient.searchTracks(name, SEARCH_LIMIT, 0).stream()
 					.filter(t -> t.available() && t.artworkUrl() != null)
+					.filter(t -> !InstrumentalTitles.isInstrumental(t.title()))
 					.filter(t -> genreId.equals(primaryGenreId(t)))
 					.findFirst();
 				if (track.isEmpty()) {

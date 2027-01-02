@@ -24,7 +24,8 @@ import lombok.RequiredArgsConstructor;
 public class SearchQueryRepository {
 	private final NamedParameterJdbcTemplate jdbc;
 
-	public List<TrackItem> searchTracks(String q, int limit) {
+	/** @param withInstrumental false면 반주 버전을 뺀다 */
+	public List<TrackItem> searchTracks(String q, int limit, boolean withInstrumental) {
 		return jdbc.query("""
 				SELECT t.apple_id, t.title, t.artist_display_name, t.preview_url, t.available,
 				       a.title AS album_title, a.artwork_url,
@@ -32,11 +33,12 @@ public class SearchQueryRepository {
 				FROM tracks t
 				JOIN albums a ON a.id = t.album_id
 				LEFT JOIN track_stats s ON s.track_id = t.id
-				WHERE t.title ILIKE :contains ESCAPE '\\' OR t.artist_display_name ILIKE :contains ESCAPE '\\'
+				WHERE (t.title ILIKE :contains ESCAPE '\\' OR t.artist_display_name ILIKE :contains ESCAPE '\\')
+				  AND (:withInstrumental OR NOT t.instrumental)
 				ORDER BY (t.title ILIKE :prefix ESCAPE '\\') DESC, COALESCE(s.rating_count, 0) DESC, t.id DESC
 				LIMIT :limit
 				""",
-			params(q, limit),
+			params(q, limit).addValue("withInstrumental", withInstrumental),
 			(rs, rowNum) -> new TrackItem(
 				rs.getString("apple_id"),
 				rs.getString("title"),

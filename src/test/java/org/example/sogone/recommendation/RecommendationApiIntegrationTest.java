@@ -175,6 +175,20 @@ class RecommendationApiIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 이미_후보에_있는_곡도_반주_버전이면_나오지_않는다() throws Exception {
+		prepareCandidates();
+		String shown = appleIds(home(user).path("today")).getFirst();
+
+		jdbcTemplate.update("UPDATE tracks SET title = title || ' (Inst.)' WHERE apple_id = ?", shown);
+
+		for (int i = 0; i < 5; i++) {
+			JsonNode home = home(user);
+			assertThat(appleIds(section(home, "FOR_YOU"))).doesNotContain(shown);
+			assertThat(appleIds(home.path("today"))).doesNotContain(shown);   // 이미 정해진 오늘의 추천에서도 빠진다
+		}
+	}
+
+	@Test
 	void 오늘의_추천_곡을_평가하면_그_곡만_다른_곡으로_바뀐다() throws Exception {
 		saveTrack("F");
 		saveTrack("G");

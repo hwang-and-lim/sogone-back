@@ -6,6 +6,7 @@ import java.util.Set;
 import org.example.sogone.external.appleMusic.AppleMusicClient;
 import org.example.sogone.external.appleMusic.CatalogArtistDetail;
 import org.example.sogone.external.appleMusic.CatalogTrack;
+import org.example.sogone.music.InstrumentalTitles;
 import org.example.sogone.music.repository.ArtistTrackFillRepository;
 import org.springframework.stereotype.Service;
 
@@ -29,7 +30,7 @@ public class ArtistTrackFillService {
 	public int fill(String artistAppleId, int limit) {
 		List<String> top = appleMusicClient.getArtist(artistAppleId).map(CatalogArtistDetail::topTracks)
 			.orElse(List.of()).stream()
-			.filter(CatalogTrack::available)
+			.filter(track -> track.available() && !InstrumentalTitles.isInstrumental(track.title()))
 			.map(CatalogTrack::appleId)
 			.distinct().limit(limit).toList();
 		Set<String> saved = artistTrackFillRepository.findSavedTrackIds(top);
