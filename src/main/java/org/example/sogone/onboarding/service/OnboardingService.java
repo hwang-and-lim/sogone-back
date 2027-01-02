@@ -11,6 +11,7 @@ import org.example.sogone.exception.ErrorCode;
 import org.example.sogone.external.appleMusic.AppleMusicClient;
 import org.example.sogone.external.appleMusic.CatalogArtistDetail;
 import org.example.sogone.external.appleMusic.CatalogTrack;
+import org.example.sogone.music.InstrumentalTitles;
 import org.example.sogone.music.dto.GenreSummary;
 import org.example.sogone.music.dto.TrackCard;
 import org.example.sogone.music.repository.ArtistFollowRepository;
@@ -55,7 +56,7 @@ public class OnboardingService {
 	}
 
 	/**
-	 * 고른 아티스트의 인기곡을 한 곡씩 번갈아 섞어 최대 30곡 (아티스트 상세 캐시 재사용).
+	 * 고른 아티스트의 인기곡을 한 곡씩 번갈아 섞어 최대 30곡 (아티스트 상세 캐시 재사용, 반주 버전 제외).
 	 * Apple에 없는 아티스트는 건너뛰고, 장애로 못 받은 아티스트가 있으면 partial
 	 */
 	public OnboardingTracksResponse getTracks(List<String> artistAppleIds) {
@@ -63,7 +64,9 @@ public class OnboardingService {
 		boolean partial = false;
 		for (String appleId : artistAppleIds.stream().distinct().toList()) {
 			try {
-				appleMusicClient.getArtist(appleId).map(CatalogArtistDetail::topTracks).ifPresent(perArtist::add);
+				appleMusicClient.getArtist(appleId).map(CatalogArtistDetail::topTracks)
+					.map(tracks -> tracks.stream().filter(t -> !InstrumentalTitles.isInstrumental(t.title())).toList())
+					.ifPresent(perArtist::add);
 			} catch (BusinessException e) {
 				if (e.getErrorCode() != ErrorCode.EXTERNAL_API_UNAVAILABLE) {
 					throw e;

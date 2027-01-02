@@ -57,7 +57,7 @@ public class GenreQueryRepository {
 			FROM genres g
 			JOIN genres member ON (member.id = g.id OR member.parent_id = g.id) AND member.is_active
 			JOIN track_genres tg ON tg.genre_id = member.id
-			JOIN tracks t ON t.id = tg.track_id AND t.available
+			JOIN tracks t ON t.id = tg.track_id AND t.available AND NOT t.instrumental
 			JOIN albums a ON a.id = t.album_id AND a.artwork_url <> ''
 			LEFT JOIN track_stats s ON s.track_id = t.id
 			LEFT JOIN track_weekly_stats w

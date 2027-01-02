@@ -107,7 +107,7 @@ public class RecommendationService {
 
 	/**
 	 * 오늘 날짜 추천이 없으면(자정 배치 전에 가입 등) 지금 만든다.
-	 * 있으면 하루 동안 그대로 두되, 그사이 평가·리뷰했거나 인생곡에 넣은 곡만 다른 후보로 바꾼다
+	 * 있으면 하루 동안 그대로 두되, 그사이 평가·리뷰했거나 인생곡에 넣은 곡과 반주 버전만 다른 후보로 바꾼다
 	 */
 	public void ensureDailyPicks(Long userId, LocalDate date) {
 		int removed = recommendationRepository.deleteKnownDailyPicks(userId, date);

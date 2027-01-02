@@ -15,6 +15,7 @@ import org.example.sogone.external.appleMusic.CatalogSearchResult;
 import org.example.sogone.external.appleMusic.CatalogSearchType;
 import org.example.sogone.external.appleMusic.CatalogTrack;
 import org.example.sogone.global.common.PageResponse;
+import org.example.sogone.music.InstrumentalTitles;
 import org.example.sogone.music.dto.RatingSummary;
 import org.example.sogone.music.repository.RatingQueryRepository;
 import org.example.sogone.search.dto.SearchAllResponse;
@@ -55,7 +56,7 @@ public class SearchService {
 	public SearchAllResponse searchAll(String rawQuery, Long viewerId) {
 		String q = normalize(rawQuery);
 
-		List<TrackItem> dbTracks = searchQueryRepository.searchTracks(q, ALL_SIZE);
+		List<TrackItem> dbTracks = searchQueryRepository.searchTracks(q, ALL_SIZE, InstrumentalTitles.isWantedBy(q));
 		List<AlbumItem> dbAlbums = searchQueryRepository.searchAlbums(q, ALL_SIZE);
 		List<ArtistItem> dbArtists = searchQueryRepository.searchArtists(q, ALL_SIZE);
 		List<UserItem> users = searchQueryRepository.searchUsers(q, viewerId, ALL_SIZE, 0);
@@ -74,7 +75,7 @@ public class SearchService {
 		}
 
 		return new SearchAllResponse(
-			withRatings(merge(dbTracks, apple.tracks().stream().map(this::toTrackItem).toList(), TrackItem::appleId, ALL_SIZE)),
+			withRatings(merge(dbTracks, toTrackItems(q, apple.tracks()), TrackItem::appleId, ALL_SIZE)),
 			merge(dbAlbums, apple.albums().stream().map(this::toAlbumItem).toList(), AlbumItem::appleId, ALL_SIZE),
 			merge(dbArtists, apple.artists().stream().map(this::toArtistItem).toList(), ArtistItem::appleId, ALL_SIZE),
 			users,
@@ -97,8 +98,8 @@ public class SearchService {
 			}
 			case TRACK -> {
 				AppleResults<CatalogTrack> apple = appleResults(q, CatalogSearchType.SONGS, CatalogSearchResult::tracks);
-				List<TrackItem> merged = merge(searchQueryRepository.searchTracks(q, DB_LIMIT),
-					apple.items().stream().map(this::toTrackItem).toList(), TrackItem::appleId, Integer.MAX_VALUE);
+				List<TrackItem> merged = merge(searchQueryRepository.searchTracks(q, DB_LIMIT, InstrumentalTitles.isWantedBy(q)),
+					toTrackItems(q, apple.items()), TrackItem::appleId, Integer.MAX_VALUE);
 				yield paginate(merged, page, safeSize, apple.partial(), this::withRatings);
 			}
 			case ALBUM -> {
@@ -177,6 +178,14 @@ public class SearchService {
 		Map<String, RatingSummary> ratings = ratingQueryRepository.findTrackRatingsByAppleIds(
 			tracks.stream().map(TrackItem::appleId).toList());
 		return tracks.stream().map(t -> t.withRating(ratings.get(t.appleId()))).toList();
+	}
+
+	/** 반주 버전은 검색어가 반주를 찾을 때만 남긴다 */
+	private List<TrackItem> toTrackItems(String q, List<CatalogTrack> tracks) {
+		boolean withInstrumental = InstrumentalTitles.isWantedBy(q);
+		return tracks.stream()
+			.filter(t -> withInstrumental || !InstrumentalTitles.isInstrumental(t.title()))
+			.map(this::toTrackItem).toList();
 	}
 
 	private TrackItem toTrackItem(CatalogTrack t) {

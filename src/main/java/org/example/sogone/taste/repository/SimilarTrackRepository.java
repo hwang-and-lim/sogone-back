@@ -22,9 +22,9 @@ public class SimilarTrackRepository {
 	/** 비슷한 곡이 한 아티스트로 채워지지 않게 먼저 넣는 수 */
 	private static final int SAME_ARTIST_FIRST = 3;
 
-	/** 평가가 있고 재생 가능한 곡 */
+	/** 평가가 있고 재생 가능한 곡 (반주 버전 제외) */
 	private static final String TARGETS = """
-		SELECT s.track_id FROM track_stats s JOIN tracks t ON t.id = s.track_id AND t.available
+		SELECT s.track_id FROM track_stats s JOIN tracks t ON t.id = s.track_id AND t.available AND NOT t.instrumental
 		WHERE s.rating_count > 0""";
 
 	private final NamedParameterJdbcTemplate jdbc;
@@ -142,7 +142,7 @@ public class SimilarTrackRepository {
 				    FROM (SELECT track_id, TRUE AS artist FROM same_artist
 				          UNION ALL SELECT track_id, FALSE FROM same_genre) c
 				    CROSS JOIN src
-				    JOIN tracks t ON t.id = c.track_id AND t.id <> src.id
+				    JOIN tracks t ON t.id = c.track_id AND t.id <> src.id AND t.available AND NOT t.instrumental
 				    -- 같은 곡의 다른 버전(싱글·앨범)은 뺀다
 				    WHERE NOT (lower(t.title) = lower(src.title) AND t.artist_display_name = src.artist_display_name)
 				),
@@ -157,7 +157,7 @@ public class SimilarTrackRepository {
 				       a.title AS album_title, a.artwork_url,
 				       COALESCE(s.rating_count, 0) AS rating_count, COALESCE(s.rating_sum, 0) AS rating_sum
 				FROM (SELECT DISTINCT ON (id) * FROM candidates ORDER BY id, priority, ord) x
-				JOIN tracks t ON t.id = x.id AND t.available
+				JOIN tracks t ON t.id = x.id AND t.available AND NOT t.instrumental
 				JOIN albums a ON a.id = t.album_id
 				LEFT JOIN track_stats s ON s.track_id = t.id
 				ORDER BY x.priority, x.ord NULLS LAST, t.id
